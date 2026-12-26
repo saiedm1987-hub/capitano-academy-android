@@ -21,17 +21,28 @@ jobs:
 
       - name: Generate app icons from logo
         run: |
+          echo "=== Root files ==="
+          ls -la
           SRC_LOGO=""
-          for candidate in "file_00000000cb4062106e3bd793d1d2eb85.png" "logo.png" "capitano-logo.png" "app/logo.png" "app/src/main/res/drawable/logo.png"; do
-            if [ -f "$candidate" ]; then
-              SRC_LOGO="$candidate"
-              break
+          for f in *.png *.jpg *.jpeg *.webp; do
+            if [ -f "$f" ]; then
+              case "$f" in
+                *logo*|*capitano*|file_*) SRC_LOGO="$f"; break ;;
+              esac
             fi
           done
+          if [ -z "$SRC_LOGO" ]; then
+            for candidate in "file_00000000cb4062106e3bd793d1d2eb85.png" "logo.png" "capitano-logo.png" "app/logo.png" "app/src/main/res/drawable/logo.png"; do
+              if [ -f "$candidate" ]; then
+                SRC_LOGO="$candidate"
+                break
+              fi
+            done
+          fi
 
           if [ -z "$SRC_LOGO" ]; then
-            echo "No logo file found, keeping default mipmap icons."
-            exit 0
+            echo "ERROR: No logo image found in repo!"
+            exit 1
           fi
 
           echo "Using logo: $SRC_LOGO"
@@ -70,11 +81,9 @@ jobs:
                   for xml_file in glob.glob(os.path.join(anydpi, "*.xml")):
                       os.remove(xml_file)
 
-          manifest_path = "app/src/main/AndroidManifest.xml"
-          if os.path.exists(manifest_path):
+          for manifest_path in glob.glob("**/src/main/AndroidManifest.xml", recursive=True):
               with open(manifest_path, "r", encoding="utf-8") as f:
                   content = f.read()
-
               if "<application" in content:
                   if "android:icon=" not in content:
                       content = re.sub(
@@ -90,7 +99,6 @@ jobs:
                           content,
                           count=1,
                       )
-
                   if "android:roundIcon=" not in content:
                       content = re.sub(
                           r'<application(\s|>)',
@@ -105,10 +113,9 @@ jobs:
                           content,
                           count=1,
                       )
-
                   with open(manifest_path, "w", encoding="utf-8") as f:
                       f.write(content)
-                  print("Manifest updated with @mipmap/ic_launcher")
+                  print("Updated manifest:", manifest_path)
           EOF
 
       - name: Build Debug APK
@@ -122,7 +129,7 @@ jobs:
           chmod +x gradlew
           ./gradlew wrapper --gradle-version 8.5 --distribution-type bin --no-daemon
           ./gradlew --version
-          ./gradlew assembleDebug --no-daemon --no-configuration-cache --stacktrace
+          ./gradlew clean assembleDebug --no-daemon --no-configuration-cache --stacktrace
 
       - name: Verify APK icon and manifest
         run: |
@@ -130,8 +137,8 @@ jobs:
           find . -maxdepth 5 -name "AndroidManifest.xml"
           echo "=== Icon attributes ==="
           grep -rnE "android:(icon|roundIcon)=" . --include="AndroidManifest.xml" || true
-          echo "=== Check APK contents ==="
-          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -iE "ic_launcher|mipmap|logo" || true
+          echo "=== APK res entries ==="
+          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E "res/|AndroidManifest\.xml" | head -n 50 || true
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
