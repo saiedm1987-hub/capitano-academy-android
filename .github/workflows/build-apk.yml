@@ -35,9 +35,6 @@ jobs:
           fi
 
           echo "Using logo: $SRC_LOGO"
-          echo "=== Manifest icon refs ==="
-          grep -rn "icon=" app/src/main/AndroidManifest.xml || true
-
           SRC_LOGO="$SRC_LOGO" python3 - << 'EOF'
           import os, subprocess, shutil, glob
 
@@ -59,7 +56,7 @@ jobs:
               for folder, px in sizes.items():
                   out_dir = os.path.join(res_dir, folder)
                   os.makedirs(out_dir, exist_ok=True)
-                  for name in ["ic_launcher.png", "ic_launcher_round.png"]:
+                  for name in ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]:
                       out_path = os.path.join(out_dir, name)
                       xml_path = os.path.join(out_dir, name.replace(".png", ".xml"))
                       if os.path.exists(xml_path):
@@ -69,14 +66,12 @@ jobs:
                       else:
                           shutil.copyfile(src, out_path)
 
-              # Also remove adaptive xmls in mipmap-anydpi* so PNG mipmaps take precedence
               for anydpi in glob.glob(os.path.join(res_dir, "mipmap-anydpi*")):
                   for xml_file in glob.glob(os.path.join(anydpi, "*.xml")):
                       os.remove(xml_file)
 
-              # Also update drawable ic_launcher if present
               for drw in glob.glob(os.path.join(res_dir, "drawable*")):
-                  for cand in ["ic_launcher.png", "ic_launcher_round.png"]:
+                  for cand in ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]:
                       p = os.path.join(drw, cand)
                       if os.path.exists(p):
                           shutil.copyfile(src, p)
@@ -94,6 +89,15 @@ jobs:
           ./gradlew wrapper --gradle-version 8.5 --distribution-type bin --no-daemon
           ./gradlew --version
           ./gradlew assembleDebug --no-daemon --no-configuration-cache --stacktrace
+
+      - name: Verify APK icon and manifest
+        run: |
+          echo "=== Find manifests ==="
+          find . -maxdepth 5 -name "AndroidManifest.xml"
+          echo "=== Icon attributes ==="
+          grep -rnE "android:(icon|roundIcon)=" . --include="AndroidManifest.xml" || true
+          echo "=== Check APK contents ==="
+          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -iE "ic_launcher|mipmap|logo" || true
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
