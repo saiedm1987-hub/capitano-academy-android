@@ -34,11 +34,14 @@ jobs:
             exit 0
           fi
 
-          echo "Generating icons from: $SRC_LOGO"
-          SRC_LOGO="$SRC_LOGO" python3 - << 'EOF'
-          import os, subprocess, shutil
+          echo "Using logo: $SRC_LOGO"
+          echo "=== Manifest icon refs ==="
+          grep -rn "icon=" app/src/main/AndroidManifest.xml || true
 
-          src = os.environ.get("SRC_LOGO")
+          SRC_LOGO="$SRC_LOGO" python3 - << 'EOF'
+          import os, subprocess, shutil, glob
+
+          src = os.environ["SRC_LOGO"]
           sizes = {
               "mipmap-mdpi": 48,
               "mipmap-hdpi": 72,
@@ -47,20 +50,36 @@ jobs:
               "mipmap-xxxhdpi": 192,
           }
 
-          res_dir = "app/src/main/res"
-          for folder, px in sizes.items():
-              out_dir = os.path.join(res_dir, folder)
-              os.makedirs(out_dir, exist_ok=True)
-              for name in ["ic_launcher.png", "ic_launcher_round.png"]:
-                  out_path = os.path.join(out_dir, name)
-                  xml_path = os.path.join(out_dir, name.replace(".png", ".xml"))
-                  if os.path.exists(xml_path):
-                      os.remove(xml_path)
-                  if shutil.which("convert"):
-                      subprocess.run(["convert", src, "-resize", f"{px}x{px}!", out_path], check=True)
-                  else:
-                      shutil.copyfile(src, out_path)
-          print("Icons generated successfully.")
+          res_dirs = glob.glob("**/src/main/res", recursive=True)
+          if not res_dirs:
+              res_dirs = ["app/src/main/res"]
+
+          for res_dir in res_dirs:
+              print("Updating res:", res_dir)
+              for folder, px in sizes.items():
+                  out_dir = os.path.join(res_dir, folder)
+                  os.makedirs(out_dir, exist_ok=True)
+                  for name in ["ic_launcher.png", "ic_launcher_round.png"]:
+                      out_path = os.path.join(out_dir, name)
+                      xml_path = os.path.join(out_dir, name.replace(".png", ".xml"))
+                      if os.path.exists(xml_path):
+                          os.remove(xml_path)
+                      if shutil.which("convert"):
+                          subprocess.run(["convert", src, "-resize", f"{px}x{px}!", out_path], check=True)
+                      else:
+                          shutil.copyfile(src, out_path)
+
+              # Also remove adaptive xmls in mipmap-anydpi* so PNG mipmaps take precedence
+              for anydpi in glob.glob(os.path.join(res_dir, "mipmap-anydpi*")):
+                  for xml_file in glob.glob(os.path.join(anydpi, "*.xml")):
+                      os.remove(xml_file)
+
+              # Also update drawable ic_launcher if present
+              for drw in glob.glob(os.path.join(res_dir, "drawable*")):
+                  for cand in ["ic_launcher.png", "ic_launcher_round.png"]:
+                      p = os.path.join(drw, cand)
+                      if os.path.exists(p):
+                          shutil.copyfile(src, p)
           EOF
 
       - name: Build Debug APK
