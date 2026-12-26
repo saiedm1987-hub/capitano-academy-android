@@ -19,6 +19,50 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Generate app icons from logo
+        run: |
+          SRC_LOGO=""
+          for candidate in "file_00000000cb4062106e3bd793d1d2eb85.png" "logo.png" "capitano-logo.png" "app/logo.png" "app/src/main/res/drawable/logo.png"; do
+            if [ -f "$candidate" ]; then
+              SRC_LOGO="$candidate"
+              break
+            fi
+          done
+
+          if [ -z "$SRC_LOGO" ]; then
+            echo "No logo file found, keeping default mipmap icons."
+            exit 0
+          fi
+
+          echo "Generating icons from: $SRC_LOGO"
+          SRC_LOGO="$SRC_LOGO" python3 - << 'EOF'
+          import os, subprocess, shutil
+
+          src = os.environ.get("SRC_LOGO")
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+
+          res_dir = "app/src/main/res"
+          for folder, px in sizes.items():
+              out_dir = os.path.join(res_dir, folder)
+              os.makedirs(out_dir, exist_ok=True)
+              for name in ["ic_launcher.png", "ic_launcher_round.png"]:
+                  out_path = os.path.join(out_dir, name)
+                  xml_path = os.path.join(out_dir, name.replace(".png", ".xml"))
+                  if os.path.exists(xml_path):
+                      os.remove(xml_path)
+                  if shutil.which("convert"):
+                      subprocess.run(["convert", src, "-resize", f"{px}x{px}!", out_path], check=True)
+                  else:
+                      shutil.copyfile(src, out_path)
+          print("Icons generated successfully.")
+          EOF
+
       - name: Build Debug APK
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
