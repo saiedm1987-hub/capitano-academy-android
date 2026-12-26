@@ -36,7 +36,7 @@ jobs:
 
           echo "Using logo: $SRC_LOGO"
           SRC_LOGO="$SRC_LOGO" python3 - << 'EOF'
-          import os, subprocess, shutil, glob
+          import os, subprocess, shutil, glob, re
 
           src = os.environ["SRC_LOGO"]
           sizes = {
@@ -70,11 +70,45 @@ jobs:
                   for xml_file in glob.glob(os.path.join(anydpi, "*.xml")):
                       os.remove(xml_file)
 
-              for drw in glob.glob(os.path.join(res_dir, "drawable*")):
-                  for cand in ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]:
-                      p = os.path.join(drw, cand)
-                      if os.path.exists(p):
-                          shutil.copyfile(src, p)
+          manifest_path = "app/src/main/AndroidManifest.xml"
+          if os.path.exists(manifest_path):
+              with open(manifest_path, "r", encoding="utf-8") as f:
+                  content = f.read()
+
+              if "<application" in content:
+                  if "android:icon=" not in content:
+                      content = re.sub(
+                          r'<application(\s|>)',
+                          r'<application android:icon="@mipmap/ic_launcher"\1',
+                          content,
+                          count=1,
+                      )
+                  else:
+                      content = re.sub(
+                          r'android:icon="[^"]*"',
+                          'android:icon="@mipmap/ic_launcher"',
+                          content,
+                          count=1,
+                      )
+
+                  if "android:roundIcon=" not in content:
+                      content = re.sub(
+                          r'<application(\s|>)',
+                          r'<application android:roundIcon="@mipmap/ic_launcher_round"\1',
+                          content,
+                          count=1,
+                      )
+                  else:
+                      content = re.sub(
+                          r'android:roundIcon="[^"]*"',
+                          'android:roundIcon="@mipmap/ic_launcher_round"',
+                          content,
+                          count=1,
+                      )
+
+                  with open(manifest_path, "w", encoding="utf-8") as f:
+                      f.write(content)
+                  print("Manifest updated with @mipmap/ic_launcher")
           EOF
 
       - name: Build Debug APK
