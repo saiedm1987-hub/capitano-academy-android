@@ -1,7 +1,22 @@
-      - name: Setup Gradle 8.5
-        uses: gradle/actions/setup-gradle@v3
+name: Build Capitano Academy APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
         with:
-          gradle-version: 8.5
+          distribution: temurin
+          java-version: '17'
 
       - name: Build Debug APK
         env:
@@ -10,5 +25,10 @@
         run: |
           echo "sdk.dir=/usr/local/lib/android/sdk" > local.properties
           chmod +x gradlew
-          set -o pipefail
           ./gradlew assembleDebug --no-daemon --no-configuration-cache
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: capitano-academy-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
