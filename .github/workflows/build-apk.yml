@@ -28,11 +28,11 @@ jobs:
         run: |
           echo "sdk.dir=/usr/local/lib/android/sdk" > local.properties
           chmod +x gradlew
-          ./gradlew :app:processDebugResources --no-daemon --no-configuration-cache --stacktrace --rerun-tasks || true
-          ./gradlew assembleDebug --no-daemon --no-configuration-cache --continue --stacktrace
+          ./gradlew wrapper --gradle-version 8.5 --distribution-type bin --no-daemon
+          ./gradlew --version
+          ./gradlew assembleDebug --no-daemon --no-configuration-cache --stacktrace
 
       - name: Upload APK artifact
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: capitano-academy-apk
