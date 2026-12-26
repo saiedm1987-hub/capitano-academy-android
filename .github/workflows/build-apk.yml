@@ -25,7 +25,8 @@ jobs:
         run: |
           echo "sdk.dir=/usr/local/lib/android/sdk" > local.properties
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          set -o pipefail
+          ./gradlew assembleDebug --stacktrace 2>&1 | tee build.log | grep -E "FAILURE:|Caused by:|Execution failed|Could not|Plugin .* was not found|SDK location|compileSdk|namespace|error:" -A 2 | tail -n 45
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
