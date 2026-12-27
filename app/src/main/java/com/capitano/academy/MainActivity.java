@@ -23,7 +23,6 @@ public class MainActivity extends AppCompatActivity {
     private WebView webView;
     private static final String APP_URL = "https://capitano-academy.saiedm1987.workers.dev";
     private String currentExternalId = null;
-    private String lastDebugSummary = null;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private Runnable retryScanRunnable;
 
@@ -90,7 +89,7 @@ public class MainActivity extends AppCompatActivity {
                         runExternalIdScan(webView);
                     }
                 };
-                mainHandler.postDelayed(retryScanRunnable, 2500);
+                mainHandler.postDelayed(retryScanRunnable, 3000);
             }
         });
 
@@ -102,39 +101,26 @@ public class MainActivity extends AppCompatActivity {
         String js = "(function() {"
             + "try {"
             + "  var found = null;"
-            + "  var lsKeys = [];"
-            + "  var ssKeys = [];"
+            + "  var lsPairs = [];"
             + "  if (window.localStorage) {"
             + "    for (var i = 0; i < localStorage.length; i++) {"
             + "      var k = localStorage.key(i) || '';"
-            + "      lsKeys.push(k);"
             + "      var raw = localStorage.getItem(k) || '';"
-            + "      if (/parent/i.test(k) && raw && raw.length < 160) {"
-            + "        try { var obj = JSON.parse(raw); raw = obj.parent_id || obj.parentId || obj.id || raw; } catch (e) {}"
+            + "      lsPairs.push(k + '=' + raw.slice(0, 24));"
+            + "      if (!found && /parent|user|member|account|profile|id/i.test(k) && raw && raw.length < 200) {"
+            + "        try { var obj = JSON.parse(raw); raw = obj.parent_id || obj.parentId || obj.id || obj.user_id || raw; } catch (e) {}"
             + "        var clean = String(raw).replace(/[\"']/g, '').trim();"
-            + "        if (clean && !found) found = clean;"
-            + "      } else if (!found && /parent_id|parentId/i.test(raw)) {"
-            + "        var m = raw.match(/(?:parent_id|parentId)[\"']?\\s*[:=]\\s*[\"']?([^\"',}\\s&]+)/i);"
-            + "        if (m && m[1]) found = m[1].trim();"
+            + "        if (clean && !/^https?:/i.test(clean) && clean.length < 80) found = clean;"
             + "      }"
             + "    }"
             + "  }"
-            + "  if (window.sessionStorage) {"
-            + "    for (var j = 0; j < sessionStorage.length; j++) {"
-            + "      var sk = sessionStorage.key(j) || '';"
-            + "      ssKeys.push(sk);"
-            + "      if (!found && /parent/i.test(sk)) {"
-            + "        var sv = sessionStorage.getItem(sk) || '';"
-            + "        try { var sobj = JSON.parse(sv); sv = sobj.parent_id || sobj.parentId || sobj.id || sv; } catch (e) {}"
-            + "        var sclean = String(sv).replace(/[\"']/g, '').trim();"
-            + "        if (sclean) found = sclean;"
-            + "      }"
-            + "    }"
+            + "  if (!found && document.body) {"
+            + "    var el = document.querySelector('[data-parent-id], [data-user-id], [data-id]');"
+            + "    if (el) found = el.getAttribute('data-parent-id') || el.getAttribute('data-user-id') || el.getAttribute('data-id');"
             + "  }"
-            + "  var hasCookie = !!(document.cookie && document.cookie.trim() !== '');"
             + "  if (window.CapitanoBridge) {"
             + "    if (window.CapitanoBridge.reportStorageDebug) {"
-            + "      window.CapitanoBridge.reportStorageDebug('LS:' + lsKeys.slice(0,5).join(',') + ' | SS:' + ssKeys.slice(0,4).join(',') + ' | C:' + hasCookie);"
+            + "      window.CapitanoBridge.reportStorageDebug('LS:' + lsPairs.slice(0, 3).join(' | '));"
             + "    }"
             + "    if (found && window.CapitanoBridge.setExternalId) {"
             + "      window.CapitanoBridge.setExternalId(found);"
@@ -171,8 +157,7 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void reportStorageDebug(String summary) {
-            if (summary == null || summary.equals(lastDebugSummary)) return;
-            lastDebugSummary = summary;
+            if (summary == null || summary.isEmpty()) return;
             runOnUiThread(() ->
                 Toast.makeText(MainActivity.this, summary, Toast.LENGTH_LONG).show()
             );
