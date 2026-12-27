@@ -5,6 +5,8 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -21,6 +23,8 @@ public class MainActivity extends AppCompatActivity {
     private WebView webView;
     private static final String APP_URL = "https://capitano-academy.saiedm1987.workers.dev";
     private String currentExternalId = null;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private Runnable retryScanRunnable;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -75,35 +79,58 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                String js = "(function() {"
-                    + "try {"
-                    + "  var keys = ['parent_id', 'parentId', 'capitano_parent_id', 'user_id', 'userId'];"
-                    + "  var found = null;"
-                    + "  for (var i = 0; i < keys.length; i++) {"
-                    + "    var v = localStorage.getItem(keys[i]) || sessionStorage.getItem(keys[i]);"
-                    + "    if (v && v.trim() !== '') { found = v.trim(); break; }"
-                    + "  }"
-                    + "  if (!found) {"
-                    + "    for (var j = 0; j < localStorage.length; j++) {"
-                    + "      var k = localStorage.key(j);"
-                    + "      var raw = localStorage.getItem(k) || '';"
-                    + "      if (raw.indexOf('parent_id') !== -1) {"
-                    + "        var m = raw.match(/\"parent_id\"\\s*:\\s*\"?([^\",}]+)\"?/);"
-                    + "        if (m && m[1]) { found = m[1].trim(); break; }"
-                    + "      }"
-                    + "    }"
-                    + "  }"
-                    + "  if (found && window.CapitanoBridge && window.CapitanoBridge.setExternalId) {"
-                    + "    window.CapitanoBridge.setExternalId(found);"
-                    + "  }"
-                    + "} catch (e) {}"
-                    + "})();";
-                view.evaluateJavascript(js, null);
+                runExternalIdScan(view);
+
+                if (retryScanRunnable != null) {
+                    mainHandler.removeCallbacks(retryScanRunnable);
+                }
+                retryScanRunnable = () -> {
+                    if (webView != null && currentExternalId == null) {
+                        runExternalIdScan(webView);
+                    }
+                };
+                mainHandler.postDelayed(retryScanRunnable, 2000);
             }
         });
 
         webView.setWebChromeClient(new WebChromeClient());
         webView.loadUrl(APP_URL);
+    }
+
+    private void runExternalIdScan(WebView view) {
+        String js = "(function() {"
+            + "try {"
+            + "  var found = null;"
+            + "  var keys = ['parent_id', 'parentId', 'capitano_parent_id', 'user_id', 'userId'];"
+            + "  var storages = [localStorage, sessionStorage];"
+            + "  for (var s = 0; s < storages.length && !found; s++) {"
+            + "    var st = storages[s];"
+            + "    if (!st) continue;"
+            + "    for (var i = 0; i < keys.length; i++) {"
+            + "      var v = st.getItem(keys[i]);"
+            + "      if (v && String(v).trim() !== '') { found = String(v).trim(); break; }"
+            + "    }"
+            + "    if (found) break;"
+            + "    for (var j = 0; j < st.length; j++) {"
+            + "      var k = st.key(j) || '';"
+            + "      var raw = st.getItem(k) || '';"
+            + "      if (/parent/i.test(k) && raw && raw.length < 120) {"
+            + "        try { var obj = JSON.parse(raw); raw = obj.parent_id || obj.parentId || obj.id || raw; } catch (e) {}"
+            + "        var cleanKeyVal = String(raw).replace(/[\"']/g, '').trim();"
+            + "        if (cleanKeyVal) { found = cleanKeyVal; break; }"
+            + "      }"
+            + "      if (/parent_id|parentId/i.test(raw)) {"
+            + "        var m = raw.match(/(?:parent_id|parentId)[\"']?\\s*[:=]\\s*[\"']?([^\"',}\\s&]+)/i);"
+            + "        if (m && m[1]) { found = m[1].trim(); break; }"
+            + "      }"
+            + "    }"
+            + "  }"
+            + "  if (found && window.CapitanoBridge && window.CapitanoBridge.setExternalId) {"
+            + "    window.CapitanoBridge.setExternalId(found);"
+            + "  }"
+            + "} catch (e) {}"
+            + "})();";
+        view.evaluateJavascript(js, null);
     }
 
     public class CapitanoBridge {
@@ -137,5 +164,13 @@ public class MainActivity extends AppCompatActivity {
         } else {
             super.onBackPressed();
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (retryScanRunnable != null) {
+            mainHandler.removeCallbacks(retryScanRunnable);
+        }
+        super.onDestroy();
     }
 }
