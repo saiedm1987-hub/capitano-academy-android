@@ -23,6 +23,7 @@ public class MainActivity extends AppCompatActivity {
     private WebView webView;
     private static final String APP_URL = "https://capitano-academy.saiedm1987.workers.dev";
     private String currentExternalId = null;
+    private String lastDebugSummary = null;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private Runnable retryScanRunnable;
 
@@ -85,11 +86,11 @@ public class MainActivity extends AppCompatActivity {
                     mainHandler.removeCallbacks(retryScanRunnable);
                 }
                 retryScanRunnable = () -> {
-                    if (webView != null && currentExternalId == null) {
+                    if (webView != null) {
                         runExternalIdScan(webView);
                     }
                 };
-                mainHandler.postDelayed(retryScanRunnable, 2000);
+                mainHandler.postDelayed(retryScanRunnable, 2500);
             }
         });
 
@@ -101,32 +102,43 @@ public class MainActivity extends AppCompatActivity {
         String js = "(function() {"
             + "try {"
             + "  var found = null;"
-            + "  var keys = ['parent_id', 'parentId', 'capitano_parent_id', 'user_id', 'userId'];"
-            + "  var storages = [localStorage, sessionStorage];"
-            + "  for (var s = 0; s < storages.length && !found; s++) {"
-            + "    var st = storages[s];"
-            + "    if (!st) continue;"
-            + "    for (var i = 0; i < keys.length; i++) {"
-            + "      var v = st.getItem(keys[i]);"
-            + "      if (v && String(v).trim() !== '') { found = String(v).trim(); break; }"
-            + "    }"
-            + "    if (found) break;"
-            + "    for (var j = 0; j < st.length; j++) {"
-            + "      var k = st.key(j) || '';"
-            + "      var raw = st.getItem(k) || '';"
-            + "      if (/parent/i.test(k) && raw && raw.length < 120) {"
+            + "  var lsKeys = [];"
+            + "  var ssKeys = [];"
+            + "  if (window.localStorage) {"
+            + "    for (var i = 0; i < localStorage.length; i++) {"
+            + "      var k = localStorage.key(i) || '';"
+            + "      lsKeys.push(k);"
+            + "      var raw = localStorage.getItem(k) || '';"
+            + "      if (/parent/i.test(k) && raw && raw.length < 160) {"
             + "        try { var obj = JSON.parse(raw); raw = obj.parent_id || obj.parentId || obj.id || raw; } catch (e) {}"
-            + "        var cleanKeyVal = String(raw).replace(/[\"']/g, '').trim();"
-            + "        if (cleanKeyVal) { found = cleanKeyVal; break; }"
-            + "      }"
-            + "      if (/parent_id|parentId/i.test(raw)) {"
+            + "        var clean = String(raw).replace(/[\"']/g, '').trim();"
+            + "        if (clean && !found) found = clean;"
+            + "      } else if (!found && /parent_id|parentId/i.test(raw)) {"
             + "        var m = raw.match(/(?:parent_id|parentId)[\"']?\\s*[:=]\\s*[\"']?([^\"',}\\s&]+)/i);"
-            + "        if (m && m[1]) { found = m[1].trim(); break; }"
+            + "        if (m && m[1]) found = m[1].trim();"
             + "      }"
             + "    }"
             + "  }"
-            + "  if (found && window.CapitanoBridge && window.CapitanoBridge.setExternalId) {"
-            + "    window.CapitanoBridge.setExternalId(found);"
+            + "  if (window.sessionStorage) {"
+            + "    for (var j = 0; j < sessionStorage.length; j++) {"
+            + "      var sk = sessionStorage.key(j) || '';"
+            + "      ssKeys.push(sk);"
+            + "      if (!found && /parent/i.test(sk)) {"
+            + "        var sv = sessionStorage.getItem(sk) || '';"
+            + "        try { var sobj = JSON.parse(sv); sv = sobj.parent_id || sobj.parentId || sobj.id || sv; } catch (e) {}"
+            + "        var sclean = String(sv).replace(/[\"']/g, '').trim();"
+            + "        if (sclean) found = sclean;"
+            + "      }"
+            + "    }"
+            + "  }"
+            + "  var hasCookie = !!(document.cookie && document.cookie.trim() !== '');"
+            + "  if (window.CapitanoBridge) {"
+            + "    if (window.CapitanoBridge.reportStorageDebug) {"
+            + "      window.CapitanoBridge.reportStorageDebug('LS:' + lsKeys.slice(0,5).join(',') + ' | SS:' + ssKeys.slice(0,4).join(',') + ' | C:' + hasCookie);"
+            + "    }"
+            + "    if (found && window.CapitanoBridge.setExternalId) {"
+            + "      window.CapitanoBridge.setExternalId(found);"
+            + "    }"
             + "  }"
             + "} catch (e) {}"
             + "})();";
@@ -143,6 +155,7 @@ public class MainActivity extends AppCompatActivity {
             runOnUiThread(() -> {
                 currentExternalId = cleanId;
                 OneSignal.login(cleanId);
+                Toast.makeText(MainActivity.this, "Linked ID: " + cleanId, Toast.LENGTH_SHORT).show();
             });
         }
 
@@ -154,6 +167,15 @@ public class MainActivity extends AppCompatActivity {
                     OneSignal.logout();
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void reportStorageDebug(String summary) {
+            if (summary == null || summary.equals(lastDebugSummary)) return;
+            lastDebugSummary = summary;
+            runOnUiThread(() ->
+                Toast.makeText(MainActivity.this, summary, Toast.LENGTH_LONG).show()
+            );
         }
     }
 
