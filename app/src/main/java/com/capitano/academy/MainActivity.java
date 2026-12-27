@@ -71,6 +71,35 @@ public class MainActivity extends AppCompatActivity {
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 return handleExternalUrl(url);
             }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                String js = "(function() {"
+                    + "try {"
+                    + "  var keys = ['parent_id', 'parentId', 'capitano_parent_id', 'user_id', 'userId'];"
+                    + "  var found = null;"
+                    + "  for (var i = 0; i < keys.length; i++) {"
+                    + "    var v = localStorage.getItem(keys[i]) || sessionStorage.getItem(keys[i]);"
+                    + "    if (v && v.trim() !== '') { found = v.trim(); break; }"
+                    + "  }"
+                    + "  if (!found) {"
+                    + "    for (var j = 0; j < localStorage.length; j++) {"
+                    + "      var k = localStorage.key(j);"
+                    + "      var raw = localStorage.getItem(k) || '';"
+                    + "      if (raw.indexOf('parent_id') !== -1) {"
+                    + "        var m = raw.match(/\"parent_id\"\\s*:\\s*\"?([^\",}]+)\"?/);"
+                    + "        if (m && m[1]) { found = m[1].trim(); break; }"
+                    + "      }"
+                    + "    }"
+                    + "  }"
+                    + "  if (found && window.CapitanoBridge && window.CapitanoBridge.setExternalId) {"
+                    + "    window.CapitanoBridge.setExternalId(found);"
+                    + "  }"
+                    + "} catch (e) {}"
+                    + "})();";
+                view.evaluateJavascript(js, null);
+            }
         });
 
         webView.setWebChromeClient(new WebChromeClient());
