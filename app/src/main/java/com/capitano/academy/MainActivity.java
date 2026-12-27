@@ -89,7 +89,7 @@ public class MainActivity extends AppCompatActivity {
                         runExternalIdScan(webView);
                     }
                 };
-                mainHandler.postDelayed(retryScanRunnable, 3000);
+                mainHandler.postDelayed(retryScanRunnable, 2500);
             }
         });
 
@@ -101,30 +101,44 @@ public class MainActivity extends AppCompatActivity {
         String js = "(function() {"
             + "try {"
             + "  var found = null;"
-            + "  var lsPairs = [];"
-            + "  if (window.localStorage) {"
-            + "    for (var i = 0; i < localStorage.length; i++) {"
-            + "      var k = localStorage.key(i) || '';"
-            + "      var raw = localStorage.getItem(k) || '';"
-            + "      lsPairs.push(k + '=' + raw.slice(0, 24));"
-            + "      if (!found && /parent|user|member|account|profile|id/i.test(k) && raw && raw.length < 200) {"
-            + "        try { var obj = JSON.parse(raw); raw = obj.parent_id || obj.parentId || obj.id || obj.user_id || raw; } catch (e) {}"
-            + "        var clean = String(raw).replace(/[\"']/g, '').trim();"
-            + "        if (clean && !/^https?:/i.test(clean) && clean.length < 80) found = clean;"
+            + "  var storages = [localStorage, sessionStorage];"
+            + "  for (var s = 0; s < storages.length && !found; s++) {"
+            + "    var st = storages[s];"
+            + "    if (!st) continue;"
+            + "    var directKeys = ['parent_id', 'parentId', 'capitano_parent_id', 'capitano_parent_login'];"
+            + "    for (var k = 0; k < directKeys.length; k++) {"
+            + "      var dv = st.getItem(directKeys[k]);"
+            + "      if (dv && String(dv).trim() !== '') {"
+            + "        try { var dobj = JSON.parse(dv); dv = dobj.parent_id || dobj.parentId || dobj.id || dv; } catch (e) {}"
+            + "        found = String(dv).replace(/[\"']/g, '').trim();"
+            + "        if (found) break;"
+            + "      }"
+            + "    }"
+            + "    if (found) break;"
+            + "    for (var i = 0; i < st.length; i++) {"
+            + "      var key = st.key(i) || '';"
+            + "      var raw = st.getItem(key) || '';"
+            + "      if (/parent_id|parentId/i.test(raw)) {"
+            + "        var m = raw.match(/(?:parent_id|parentId)[\"']?\\s*[:=]\\s*[\"']?([^\"',}\\s&]+)/i);"
+            + "        if (m && m[1]) { found = m[1].trim(); break; }"
             + "      }"
             + "    }"
             + "  }"
-            + "  if (!found && document.body) {"
-            + "    var el = document.querySelector('[data-parent-id], [data-user-id], [data-id]');"
-            + "    if (el) found = el.getAttribute('data-parent-id') || el.getAttribute('data-user-id') || el.getAttribute('data-id');"
+            + "  if (!found && window.localStorage) {"
+            + "    var savedLogin = localStorage.getItem('capitano_admin_saved_login');"
+            + "    if (savedLogin) {"
+            + "      try {"
+            + "        var obj = JSON.parse(savedLogin);"
+            + "        if (obj && obj.id) found = String(obj.id).trim();"
+            + "      } catch (e) {}"
+            + "    }"
             + "  }"
-            + "  if (window.CapitanoBridge) {"
-            + "    if (window.CapitanoBridge.reportStorageDebug) {"
-            + "      window.CapitanoBridge.reportStorageDebug('LS:' + lsPairs.slice(0, 3).join(' | '));"
-            + "    }"
-            + "    if (found && window.CapitanoBridge.setExternalId) {"
-            + "      window.CapitanoBridge.setExternalId(found);"
-            + "    }"
+            + "  if (!found && document.body) {"
+            + "    var el = document.querySelector('[data-parent-id], [data-user-id]');"
+            + "    if (el) found = el.getAttribute('data-parent-id') || el.getAttribute('data-user-id');"
+            + "  }"
+            + "  if (found && window.CapitanoBridge && window.CapitanoBridge.setExternalId) {"
+            + "    window.CapitanoBridge.setExternalId(found);"
             + "  }"
             + "} catch (e) {}"
             + "})();";
@@ -153,14 +167,6 @@ public class MainActivity extends AppCompatActivity {
                     OneSignal.logout();
                 }
             });
-        }
-
-        @JavascriptInterface
-        public void reportStorageDebug(String summary) {
-            if (summary == null || summary.isEmpty()) return;
-            runOnUiThread(() ->
-                Toast.makeText(MainActivity.this, summary, Toast.LENGTH_LONG).show()
-            );
         }
     }
 
