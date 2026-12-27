@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -19,6 +20,7 @@ public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
     private static final String APP_URL = "https://capitano-academy.saiedm1987.workers.dev";
+    private String currentExternalId = null;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -41,6 +43,8 @@ public class MainActivity extends AppCompatActivity {
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
+
+        webView.addJavascriptInterface(new CapitanoBridge(), "CapitanoBridge");
 
         webView.setWebViewClient(new WebViewClient() {
             private boolean handleExternalUrl(String url) {
@@ -71,6 +75,30 @@ public class MainActivity extends AppCompatActivity {
 
         webView.setWebChromeClient(new WebChromeClient());
         webView.loadUrl(APP_URL);
+    }
+
+    public class CapitanoBridge {
+        @JavascriptInterface
+        public void setExternalId(String parentId) {
+            if (parentId == null) return;
+            final String cleanId = parentId.trim();
+            if (cleanId.isEmpty() || cleanId.equals(currentExternalId)) return;
+
+            runOnUiThread(() -> {
+                currentExternalId = cleanId;
+                OneSignal.login(cleanId);
+            });
+        }
+
+        @JavascriptInterface
+        public void clearExternalId() {
+            runOnUiThread(() -> {
+                if (currentExternalId != null) {
+                    currentExternalId = null;
+                    OneSignal.logout();
+                }
+            });
+        }
     }
 
     @Override
