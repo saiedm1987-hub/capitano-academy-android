@@ -7,6 +7,8 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import androidx.appcompat.app.AppCompatActivity;
+import com.onesignal.Continue;
+import com.onesignal.OneSignal;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -17,6 +19,12 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        String oneSignalAppId = BuildConfig.ONESIGNAL_APP_ID;
+        if (oneSignalAppId != null && !oneSignalAppId.trim().isEmpty()) {
+            OneSignal.initWithContext(this, oneSignalAppId.trim());
+            OneSignal.getNotifications().requestPermission(false, Continue.none());
+        }
 
         webView = new WebView(this);
         setContentView(webView);
