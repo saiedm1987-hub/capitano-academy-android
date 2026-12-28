@@ -147,10 +147,8 @@ public class MainActivity extends AppCompatActivity {
     private void showOfflineBanner(WebView view) {
         if (offlineBanner != null) {
             offlineBanner.setVisibility(View.VISIBLE);
-        }
-        // إخفاء صفحة الخطأ الرمادية الافتراضية دون مسح البيانات المحفوظة
-        if (view != null) {
-            view.loadUrl("about:blank");
+            offlineBanner.setElevation(24f);
+            offlineBanner.bringToFront();
         }
     }
 
@@ -160,27 +158,27 @@ public class MainActivity extends AppCompatActivity {
         banner.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         banner.setVisibility(View.GONE);
 
-        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        int pad = (int) (18 * getResources().getDisplayMetrics().density);
         banner.setPadding(pad, pad, pad, pad);
 
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(Color.parseColor("#FFFDF7"));
-        bg.setCornerRadius(12f * getResources().getDisplayMetrics().density);
-        bg.setStroke((int) (1.5f * getResources().getDisplayMetrics().density), Color.parseColor("#1B5E20"));
+        bg.setCornerRadius(14f * getResources().getDisplayMetrics().density);
+        bg.setStroke((int) (2f * getResources().getDisplayMetrics().density), Color.parseColor("#1B5E20"));
         banner.setBackground(bg);
 
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
         );
-        params.gravity = Gravity.BOTTOM;
+        params.gravity = Gravity.CENTER;
         params.setMargins(pad, pad, pad, pad);
         banner.setLayoutParams(params);
 
         TextView title = new TextView(this);
         title.setText("تعذر الاتصال بالإنترنت");
         title.setTextColor(Color.parseColor("#1B5E20"));
-        title.setTextSize(16f);
+        title.setTextSize(17f);
         title.setTypeface(null, Typeface.BOLD);
         banner.addView(title);
 
@@ -188,7 +186,7 @@ public class MainActivity extends AppCompatActivity {
         msg.setText("تعذر تسجيل الدخول حالياً بسبب انقطاع الإنترنت. يرجى مراجعة الاتصال بالإنترنت والمحاولة لاحقاً.");
         msg.setTextColor(Color.parseColor("#333333"));
         msg.setTextSize(14f);
-        msg.setPadding(0, (int) (6 * getResources().getDisplayMetrics().density), 0, (int) (12 * getResources().getDisplayMetrics().density));
+        msg.setPadding(0, (int) (8 * getResources().getDisplayMetrics().density), 0, (int) (14 * getResources().getDisplayMetrics().density));
         banner.addView(msg);
 
         Button retryBtn = new Button(this);
@@ -200,7 +198,7 @@ public class MainActivity extends AppCompatActivity {
                 offlineBanner.setVisibility(View.GONE);
             }
             if (webView != null) {
-                webView.reload();
+                webView.loadUrl(APP_URL);
             }
         });
         banner.addView(retryBtn);
