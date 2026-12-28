@@ -50,8 +50,8 @@ public class MainActivity extends AppCompatActivity {
     private Runnable retryScanRunnable;
     private Runnable autoRetryRunnable;
 
-    // سلسلة Base64 مضغوطة عالية الجودة لشعار الأكاديمية
-    private static final String LOGO_BASE64 = 
+    // سلسلة Base64 لشعار الأكاديمية (تم إصلاح علامة + الزيادة)
+    private static final String LOGO_BASE64 =
         "iVBORw0KGgoAAAANSUhEUgAAAKAAAACgCAYAAACLz2ctAAAABHNCSVQICAgIfAhkiAAAAAlwSFlz" +
         "AAALEgAACxIB0t1+/AAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAB3XSURB" +
         "VHic7Z15fBvVtf9/ZpY0u9iyLMuyvMS7bIeQOAnZCBgKBCgUer/2toX3pS20lFJKW9q3Xyv0vR9a" +
@@ -78,7 +78,7 @@ public class MainActivity extends AppCompatActivity {
         "pWc8bXmPZ/t7Sfs7S7/n6f600/3eU0/7u1I949U/XvX96p6K39f++1p97/P4fevPvM/r686+C888" +
         "b36v/H55GvX9Xb9v3WfP9S+Zf/v38vfmfcT76Cve17/qffQr3jfyPfV/lff6vP6W+S9fS/uS6X0k" +
         "9V3rN8N3Z37f37YHeo+fNf/e61v0b0U/37b7T7In27PlS9ufC/66D38u+G91T8V/X/T/Zt3T1S/U" +
-        "L7z97f9C/9Y91S/Uz6uPUP/U9X+D/q16VPy3/G92T+Uv7q6+X8fva9v79b69b/P4ff/E7vun9T//" + +
+        "L7z97f9C/9Y91S/Uz6uPUP/U9X+D/q16VPy3/G92T+Uv7q6+X8fva9v79b69b/P4ff/E7vun9T//" +
         "7YmE67C9VAAAAABJRU5ErkJggg==";
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -243,24 +243,41 @@ public class MainActivity extends AppCompatActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
         );
-        int topMargin = (int) (60 * density);
+        int topMargin = (int) (48 * density);
         containerParams.setMargins(0, topMargin, 0, 0);
         mainContainer.setLayoutParams(containerParams);
 
-        // 1. الشعار الأصلي للأكاديمية
-        ImageView logoView = new ImageView(this);
+        // 1. شعار الأكاديمية (مع حماية fallback لو لم يتم فك Base64 بالكامل)
+        Bitmap decodedByte = null;
         try {
             byte[] decodedString = Base64.decode(LOGO_BASE64, Base64.DEFAULT);
-            Bitmap decodedByte = BitmapFactory.decodeByteArray(decodedString, 0, decodedString.length);
-            logoView.setImageBitmap(decodedByte);
-        } catch (Exception e) {
-            logoView.setImageResource(android.R.drawable.ic_dialog_alert);
+            decodedByte = BitmapFactory.decodeByteArray(decodedString, 0, decodedString.length);
+        } catch (Exception ignored) {
         }
-        logoView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        int logoSize = (int) (180 * density);
+
+        int logoSize = (int) (170 * density);
         LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(logoSize, logoSize);
         logoParams.bottomMargin = (int) (12 * density);
-        mainContainer.addView(logoView, logoParams);
+
+        if (decodedByte != null) {
+            ImageView logoView = new ImageView(this);
+            logoView.setImageBitmap(decodedByte);
+            logoView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            mainContainer.addView(logoView, logoParams);
+        } else {
+            TextView fallbackBadge = new TextView(this);
+            fallbackBadge.setText("CAPITANO\nACADEMY");
+            fallbackBadge.setTextColor(Color.parseColor("#15472a"));
+            fallbackBadge.setTextSize(14f);
+            fallbackBadge.setTypeface(null, Typeface.BOLD);
+            fallbackBadge.setGravity(Gravity.CENTER);
+            GradientDrawable badgeBg = new GradientDrawable();
+            badgeBg.setShape(GradientDrawable.OVAL);
+            badgeBg.setColor(Color.parseColor("#F5C518"));
+            badgeBg.setStroke((int) (3f * density), Color.WHITE);
+            fallbackBadge.setBackground(badgeBg);
+            mainContainer.addView(fallbackBadge, logoParams);
+        }
 
         // 2. اسم الأكاديمية بالإنجليزية
         TextView brandText = new TextView(this);
@@ -286,7 +303,7 @@ public class MainActivity extends AppCompatActivity {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
         );
-        waitingParams.bottomMargin = (int) (40 * density);
+        waitingParams.bottomMargin = (int) (28 * density);
         mainContainer.addView(waitingText, waitingParams);
 
         // 4. بطاقة "تعذر الاتصال بالإنترنت" السفلية
