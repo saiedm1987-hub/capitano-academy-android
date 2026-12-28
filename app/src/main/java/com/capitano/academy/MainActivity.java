@@ -31,10 +31,19 @@ public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
     private AlertDialog offlineDialog;
+    private boolean isShowingOfflineScreen = false;
     private static final String APP_URL = "https://capitano-academy.saiedm1987.workers.dev";
     private String currentExternalId = null;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private Runnable retryScanRunnable;
+
+    private static final String OFFLINE_BG_HTML =
+            "<html><body style='margin:0;background:#0f2a1d;display:flex;align-items:center;"
+            + "justify-content:center;font-family:sans-serif;color:#e8f5e9;text-align:center;'>"
+            + "<div style='padding:24px;'>"
+            + "<div style='font-size:22px;font-weight:700;margin-bottom:8px;'>Capitano Academy</div>"
+            + "<div style='font-size:14px;opacity:0.85;'>في انتظار الاتصال بالإنترنت...</div>"
+            + "</div></body></html>";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -48,7 +57,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.WHITE);
+        webView.setBackgroundColor(Color.parseColor("#0f2a1d"));
         setContentView(webView);
 
         WebSettings settings = webView.getSettings();
@@ -91,6 +100,7 @@ public class MainActivity extends AppCompatActivity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 if (url != null && url.startsWith(APP_URL)) {
+                    isShowingOfflineScreen = false;
                     dismissOfflineDialog();
                 }
                 runExternalIdScan(view);
@@ -110,7 +120,7 @@ public class MainActivity extends AppCompatActivity {
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 super.onReceivedError(view, request, error);
                 if (request != null && request.isForMainFrame()) {
-                    mainHandler.post(() -> showOfflineDialog());
+                    mainHandler.post(() -> showOfflineDialog(view));
                 }
             }
 
@@ -119,7 +129,7 @@ public class MainActivity extends AppCompatActivity {
             public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
                 super.onReceivedError(view, errorCode, description, failingUrl);
                 if (failingUrl == null || failingUrl.equals(view.getUrl()) || failingUrl.startsWith(APP_URL)) {
-                    mainHandler.post(() -> showOfflineDialog());
+                    mainHandler.post(() -> showOfflineDialog(view));
                 }
             }
         });
@@ -128,8 +138,15 @@ public class MainActivity extends AppCompatActivity {
         webView.loadUrl(APP_URL);
     }
 
-    private void showOfflineDialog() {
+    private void showOfflineDialog(WebView view) {
         if (isFinishing() || isDestroyed()) return;
+
+        if (view != null && !isShowingOfflineScreen) {
+            isShowingOfflineScreen = true;
+            view.stopLoading();
+            view.loadDataWithBaseURL(APP_URL, OFFLINE_BG_HTML, "text/html", "utf-8", null);
+        }
+
         if (offlineDialog != null && offlineDialog.isShowing()) return;
 
         LinearLayout container = new LinearLayout(this);
