@@ -3,16 +3,27 @@ package com.capitano.academy;
 import android.annotation.SuppressLint;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import com.onesignal.Continue;
@@ -21,6 +32,7 @@ import com.onesignal.OneSignal;
 public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
+    private LinearLayout offlineBanner;
     private static final String APP_URL = "https://capitano-academy.saiedm1987.workers.dev";
     private String currentExternalId = null;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -37,8 +49,23 @@ public class MainActivity extends AppCompatActivity {
             OneSignal.getNotifications().requestPermission(false, Continue.none());
         }
 
+        FrameLayout rootLayout = new FrameLayout(this);
+        rootLayout.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
         webView = new WebView(this);
-        setContentView(webView);
+        webView.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        rootLayout.addView(webView);
+
+        offlineBanner = createOfflineBanner();
+        rootLayout.addView(offlineBanner);
+
+        setContentView(rootLayout);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -79,6 +106,9 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                if (offlineBanner != null && (url == null || !url.startsWith("data:"))) {
+                    offlineBanner.setVisibility(View.GONE);
+                }
                 runExternalIdScan(view);
 
                 if (retryScanRunnable != null) {
@@ -91,10 +121,91 @@ public class MainActivity extends AppCompatActivity {
                 };
                 mainHandler.postDelayed(retryScanRunnable, 2500);
             }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                super.onReceivedError(view, request, error);
+                if (request.isForMainFrame()) {
+                    showOfflineBanner(view);
+                }
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
+            public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
+                super.onReceivedError(view, errorCode, description, failingUrl);
+                if (failingUrl == null || failingUrl.equals(view.getUrl()) || failingUrl.startsWith(APP_URL)) {
+                    showOfflineBanner(view);
+                }
+            }
         });
 
         webView.setWebChromeClient(new WebChromeClient());
         webView.loadUrl(APP_URL);
+    }
+
+    private void showOfflineBanner(WebView view) {
+        if (offlineBanner != null) {
+            offlineBanner.setVisibility(View.VISIBLE);
+        }
+        // إخفاء صفحة الخطأ الرمادية الافتراضية دون مسح البيانات المحفوظة
+        if (view != null) {
+            view.loadUrl("about:blank");
+        }
+    }
+
+    private LinearLayout createOfflineBanner() {
+        LinearLayout banner = new LinearLayout(this);
+        banner.setOrientation(LinearLayout.VERTICAL);
+        banner.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        banner.setVisibility(View.GONE);
+
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        banner.setPadding(pad, pad, pad, pad);
+
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.parseColor("#FFFDF7"));
+        bg.setCornerRadius(12f * getResources().getDisplayMetrics().density);
+        bg.setStroke((int) (1.5f * getResources().getDisplayMetrics().density), Color.parseColor("#1B5E20"));
+        banner.setBackground(bg);
+
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        params.gravity = Gravity.BOTTOM;
+        params.setMargins(pad, pad, pad, pad);
+        banner.setLayoutParams(params);
+
+        TextView title = new TextView(this);
+        title.setText("تعذر الاتصال بالإنترنت");
+        title.setTextColor(Color.parseColor("#1B5E20"));
+        title.setTextSize(16f);
+        title.setTypeface(null, Typeface.BOLD);
+        banner.addView(title);
+
+        TextView msg = new TextView(this);
+        msg.setText("تعذر تسجيل الدخول حالياً بسبب انقطاع الإنترنت. يرجى مراجعة الاتصال بالإنترنت والمحاولة لاحقاً.");
+        msg.setTextColor(Color.parseColor("#333333"));
+        msg.setTextSize(14f);
+        msg.setPadding(0, (int) (6 * getResources().getDisplayMetrics().density), 0, (int) (12 * getResources().getDisplayMetrics().density));
+        banner.addView(msg);
+
+        Button retryBtn = new Button(this);
+        retryBtn.setText("إعادة المحاولة");
+        retryBtn.setTextColor(Color.WHITE);
+        retryBtn.setBackgroundColor(Color.parseColor("#1B5E20"));
+        retryBtn.setOnClickListener(v -> {
+            if (offlineBanner != null) {
+                offlineBanner.setVisibility(View.GONE);
+            }
+            if (webView != null) {
+                webView.reload();
+            }
+        });
+        banner.addView(retryBtn);
+
+        return banner;
     }
 
     private void runExternalIdScan(WebView view) {
