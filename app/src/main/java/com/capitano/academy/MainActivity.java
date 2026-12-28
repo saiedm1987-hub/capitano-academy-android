@@ -45,14 +45,44 @@ public class MainActivity extends AppCompatActivity {
     private Runnable retryScanRunnable;
     private Runnable autoRetryRunnable;
 
-    private static final String OFFLINE_SCREEN_HTML =
-            "<html><head><meta name='viewport' content='width=device-width,initial-scale=1.0'/></head>"
-            + "<body style='margin:0;background:#0f2a1d;color:#e8f5e9;font-family:sans-serif;"
-            + "display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;'>"
-            + "<div style='padding:24px;margin-bottom:90px;'>"
-            + "<div style='font-size:24px;font-weight:700;margin-bottom:8px;'>Capitano Academy</div>"
-            + "<div style='font-size:14px;opacity:0.85;'>في انتظار الاتصال بالإنترنت...</div>"
-            + "</div></body></html>";
+    private static final String OFFLINE_LOGIN_PREVIEW_HTML =
+            "<!DOCTYPE html><html lang='ar' dir='rtl'><head>"
+            + "<meta name='viewport' content='width=device-width,initial-scale=1.0'/>"
+            + "<style>"
+            + "*{box-sizing:border-box;font-family:sans-serif;}"
+            + "body{margin:0;background:#eef2ef;color:#1b2e23;min-height:100vh;display:flex;flex-direction:column;}"
+            + ".header{background:#15472a;color:#fff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;}"
+            + ".header-title{font-size:18px;font-weight:700;letter-spacing:0.3px;}"
+            + ".header-sub{font-size:12px;opacity:0.92;margin-top:3px;}"
+            + ".badge{width:52px;height:52px;border-radius:50%;background:radial-gradient(circle,#fff6c2 0%,#f5c518 70%,#b8860b 100%);"
+            + "color:#15472a;font-weight:900;font-size:10px;display:flex;align-items:center;justify-content:center;"
+            + "border:2px solid #fff;text-align:center;line-height:1.1;box-shadow:0 2px 6px rgba(0,0,0,0.25);}"
+            + ".wrap{padding:18px 16px 110px;}"
+            + ".card{background:#fff;border-radius:18px;padding:22px;box-shadow:0 6px 20px rgba(0,0,0,0.06);}"
+            + ".card-title{font-size:21px;font-weight:700;margin-bottom:18px;color:#15472a;text-align:right;}"
+            + ".label{font-size:13px;color:#3f4f46;margin-bottom:6px;font-weight:600;text-align:right;}"
+            + ".field{background:#ffffff;border:1px solid #cfd8d3;border-radius:10px;padding:13px 14px;font-size:15px;color:#222;margin-bottom:14px;text-align:right;}"
+            + ".row{display:flex;gap:10px;align-items:center;margin-bottom:14px;}"
+            + ".btn-show{background:#eef2ef;color:#2c3e33;border-radius:10px;padding:12px 16px;font-size:14px;font-weight:600;}"
+            + ".check{font-size:13px;color:#2f4739;margin:8px 0 18px;display:flex;align-items:center;gap:8px;}"
+            + ".box{width:18px;height:18px;border-radius:4px;background:#1e63d5;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;}"
+            + ".actions{display:flex;justify-content:flex-end;gap:10px;}"
+            + ".btn-clear{background:#eff2f0;color:#37473f;border-radius:10px;padding:11px 18px;font-size:14px;font-weight:600;}"
+            + ".btn-login{background:#235339;color:#fff;border-radius:10px;padding:11px 24px;font-size:14px;font-weight:700;opacity:0.8;}"
+            + "</style></head><body>"
+            + "<div class='header'><div><div class='header-title'>CAPITANO ACADEMY</div>"
+            + "<div class='header-sub'>تطبيق إدارة قاعدة بيانات الأكاديمية</div></div>"
+            + "<div class='badge'>CAPITANO<br/>ACADEMY</div></div>"
+            + "<div class='wrap'><div class='card'>"
+            + "<div class='card-title'>تسجيل الدخول</div>"
+            + "<div class='label'>اسم المستخدم / الكود</div>"
+            + "<div class='field'>حساب محفوظ على الجهاز</div>"
+            + "<div class='label'>كلمة المرور</div>"
+            + "<div class='row'><div class='btn-show'>إظهار</div>"
+            + "<div class='field' style='flex:1;margin:0;letter-spacing:3px;'>•••••••••••</div></div>"
+            + "<div class='check'><span class='box'>✓</span><span>حفظ بيانات دخولي على هذا الجهاز لتسهيل الدخول لاحقاً</span></div>"
+            + "<div class='actions'><div class='btn-clear'>مسح المحفوظ</div><div class='btn-login'>دخول</div></div>"
+            + "</div></div></body></html>";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -66,10 +96,10 @@ public class MainActivity extends AppCompatActivity {
         }
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#0f2a1d"));
+        root.setBackgroundColor(Color.parseColor("#eef2ef"));
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#0f2a1d"));
+        webView.setBackgroundColor(Color.parseColor("#eef2ef"));
         root.addView(webView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -214,21 +244,21 @@ public class MainActivity extends AppCompatActivity {
         bar.setPadding(pad, pad, pad, pad);
 
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.parseColor("#163828"));
+        bg.setColor(Color.WHITE);
         bg.setCornerRadius(14f * getResources().getDisplayMetrics().density);
-        bg.setStroke((int) (1.5f * getResources().getDisplayMetrics().density), Color.parseColor("#4CAF50"));
+        bg.setStroke((int) (1.5f * getResources().getDisplayMetrics().density), Color.parseColor("#15472a"));
         bar.setBackground(bg);
 
         TextView title = new TextView(this);
-        title.setText("لا يوجد اتصال بالإنترنت");
-        title.setTextColor(Color.parseColor("#E8F5E9"));
+        title.setText("تعذر الدخول لعدم توفر الإنترنت");
+        title.setTextColor(Color.parseColor("#15472a"));
         title.setTextSize(14f);
         title.setTypeface(null, android.graphics.Typeface.BOLD);
         bar.addView(title);
 
         TextView msg = new TextView(this);
-        msg.setText("تعذر تسجيل الدخول حالياً. بيانات الدخول محفوظة — أعد تشغيل الإنترنت وسيتصل التطبيق تلقائياً.");
-        msg.setTextColor(Color.parseColor("#C8E6C9"));
+        msg.setText("يرجى تشغيل الإنترنت وتجربة الدخول مرة لاحقة — بيانات الدخول محفوظة وسيتم الاتصال تلقائياً.");
+        msg.setTextColor(Color.parseColor("#37473f"));
         msg.setTextSize(12.5f);
         msg.setPadding(0, (int) (4 * getResources().getDisplayMetrics().density), 0, 0);
         bar.addView(msg);
@@ -241,7 +271,7 @@ public class MainActivity extends AppCompatActivity {
         if (view != null && !isShowingOfflineHtml) {
             isShowingOfflineHtml = true;
             view.stopLoading();
-            view.loadDataWithBaseURL("about:blank", OFFLINE_SCREEN_HTML, "text/html", "utf-8", null);
+            view.loadDataWithBaseURL("about:blank", OFFLINE_LOGIN_PREVIEW_HTML, "text/html", "utf-8", null);
         }
         if (offlineBottomBar != null) {
             offlineBottomBar.setVisibility(View.VISIBLE);
