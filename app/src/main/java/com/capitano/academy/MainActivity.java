@@ -42,7 +42,7 @@ public class MainActivity extends AppCompatActivity {
 
     private static final String OFFLINE_BG_HTML =
             "<html><body style='margin:0;background:#0f2a1d;display:flex;align-items:flex-start;"
-            + "justify-content:center;font-family:sans-serif;color:#e8f5e9;text-align:center;padding-top:90px;'>"
+            + "justify-content:center;font-family:sans-serif;color:#e8f5e9;text-align:center;padding-top:70px;'>"
             + "<div>"
             + "<div style='font-size:24px;font-weight:700;margin-bottom:8px;'>Capitano Academy</div>"
             + "<div style='font-size:14px;opacity:0.85;'>في انتظار الاتصال بالإنترنت...</div>"
@@ -59,12 +59,9 @@ public class MainActivity extends AppCompatActivity {
             OneSignal.getNotifications().requestPermission(false, Continue.none());
         }
 
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#0f2a1d"));
-
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#0f2a1d"));
-        root.addView(webView, new FrameLayout.LayoutParams(
+        setContentView(webView, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
@@ -78,9 +75,7 @@ public class MainActivity extends AppCompatActivity {
         cardParams.gravity = Gravity.CENTER;
         int margin = (int) (20 * getResources().getDisplayMetrics().density);
         cardParams.setMargins(margin, margin, margin, margin);
-        root.addView(offlineCard, cardParams);
-
-        setContentView(root);
+        addContentView(offlineCard, cardParams);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -219,8 +214,9 @@ public class MainActivity extends AppCompatActivity {
 
         if (offlineCard != null) {
             offlineCard.setVisibility(View.VISIBLE);
+            offlineCard.setElevation(100f);
+            offlineCard.setTranslationZ(100f);
             offlineCard.bringToFront();
-            offlineCard.setElevation(24f);
         }
     }
 
