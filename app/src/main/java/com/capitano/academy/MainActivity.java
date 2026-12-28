@@ -19,7 +19,6 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -31,12 +30,13 @@ import com.onesignal.OneSignal;
 public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
-    private FrameLayout offlineOverlay;
+    private LinearLayout offlineBottomBar;
     private boolean hasMainFrameError = false;
     private static final String APP_URL = "https://capitano-academy.saiedm1987.workers.dev";
     private String currentExternalId = null;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private Runnable retryScanRunnable;
+    private Runnable autoRetryRunnable;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -59,12 +59,16 @@ public class MainActivity extends AppCompatActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
 
-        offlineOverlay = createOfflineOverlay();
-        offlineOverlay.setVisibility(View.GONE);
-        root.addView(offlineOverlay, new FrameLayout.LayoutParams(
+        offlineBottomBar = createOfflineBottomBar();
+        offlineBottomBar.setVisibility(View.GONE);
+        FrameLayout.LayoutParams barParams = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-        ));
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        barParams.gravity = Gravity.BOTTOM;
+        int margin = (int) (14 * getResources().getDisplayMetrics().density);
+        barParams.setMargins(margin, margin, margin, margin);
+        root.addView(offlineBottomBar, barParams);
 
         setContentView(root);
 
@@ -75,6 +79,7 @@ public class MainActivity extends AppCompatActivity {
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
 
         webView.addJavascriptInterface(new CapitanoBridge(), "CapitanoBridge");
 
@@ -116,7 +121,8 @@ public class MainActivity extends AppCompatActivity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 if (!hasMainFrameError && url != null && url.startsWith(APP_URL)) {
-                    hideOfflineOverlay();
+                    hideOfflineBar();
+                    stopAutoRetry();
                 }
                 runExternalIdScan(view);
 
@@ -136,7 +142,7 @@ public class MainActivity extends AppCompatActivity {
                 super.onReceivedError(view, request, error);
                 if (request != null && request.isForMainFrame()) {
                     hasMainFrameError = true;
-                    mainHandler.post(() -> showOfflineOverlay(view));
+                    mainHandler.post(() -> showOfflineBar(view));
                 }
             }
 
@@ -146,7 +152,7 @@ public class MainActivity extends AppCompatActivity {
                 super.onReceivedError(view, errorCode, description, failingUrl);
                 if (failingUrl == null || failingUrl.equals(view.getUrl()) || failingUrl.startsWith(APP_URL)) {
                     hasMainFrameError = true;
-                    mainHandler.post(() -> showOfflineOverlay(view));
+                    mainHandler.post(() -> showOfflineBar(view));
                 }
             }
         });
@@ -155,92 +161,75 @@ public class MainActivity extends AppCompatActivity {
         webView.loadUrl(APP_URL);
     }
 
-    private FrameLayout createOfflineOverlay() {
-        FrameLayout overlay = new FrameLayout(this);
-        overlay.setBackgroundColor(Color.parseColor("#0f2a1d"));
-        overlay.setClickable(true);
-        overlay.setFocusable(true);
-
-        LinearLayout container = new LinearLayout(this);
-        container.setOrientation(LinearLayout.VERTICAL);
-        container.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        int pad = (int) (20 * getResources().getDisplayMetrics().density);
-        container.setPadding(pad, pad, pad, pad);
+    private LinearLayout createOfflineBottomBar() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.VERTICAL);
+        bar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        int pad = (int) (14 * getResources().getDisplayMetrics().density);
+        bar.setPadding(pad, pad, pad, pad);
 
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.parseColor("#FFFDF7"));
-        bg.setCornerRadius(16f * getResources().getDisplayMetrics().density);
-        bg.setStroke((int) (2f * getResources().getDisplayMetrics().density), Color.parseColor("#1B5E20"));
-        container.setBackground(bg);
-
-        TextView brand = new TextView(this);
-        brand.setText("Capitano Academy");
-        brand.setTextColor(Color.parseColor("#2E7D32"));
-        brand.setTextSize(13f);
-        brand.setTypeface(null, android.graphics.Typeface.BOLD);
-        container.addView(brand);
+        bg.setColor(Color.parseColor("#163828"));
+        bg.setCornerRadius(14f * getResources().getDisplayMetrics().density);
+        bg.setStroke((int) (1.5f * getResources().getDisplayMetrics().density), Color.parseColor("#4CAF50"));
+        bar.setBackground(bg);
 
         TextView title = new TextView(this);
-        title.setText("تعذر الاتصال بالإنترنت");
-        title.setTextColor(Color.parseColor("#1B5E20"));
-        title.setTextSize(18f);
+        title.setText("لا يوجد اتصال بالإنترنت");
+        title.setTextColor(Color.parseColor("#E8F5E9"));
+        title.setTextSize(14f);
         title.setTypeface(null, android.graphics.Typeface.BOLD);
-        title.setPadding(0, (int) (4 * getResources().getDisplayMetrics().density), 0, 0);
-        container.addView(title);
+        bar.addView(title);
 
         TextView msg = new TextView(this);
-        msg.setText("تعذر تسجيل الدخول حالياً بسبب انقطاع الإنترنت. بيانات الدخول المحفوظة لم تتغير — يرجى مراجعة الاتصال بالإنترنت ثم الضغط على إعادة المحاولة.");
-        msg.setTextColor(Color.parseColor("#333333"));
-        msg.setTextSize(14f);
-        msg.setPadding(0, (int) (10 * getResources().getDisplayMetrics().density), 0, (int) (16 * getResources().getDisplayMetrics().density));
-        container.addView(msg);
+        msg.setText("تعذر تسجيل الدخول حالياً. بيانات الدخول محفوظة — أعد تشغيل الإنترنت وسيتصل التطبيق تلقائياً.");
+        msg.setTextColor(Color.parseColor("#C8E6C9"));
+        msg.setTextSize(12.5f);
+        msg.setPadding(0, (int) (4 * getResources().getDisplayMetrics().density), 0, 0);
+        bar.addView(msg);
 
-        Button retryBtn = new Button(this);
-        retryBtn.setText("إعادة المحاولة");
-        retryBtn.setTextColor(Color.WHITE);
-        retryBtn.setBackgroundColor(Color.parseColor("#1B5E20"));
-        LinearLayout.LayoutParams btnParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        btnParams.gravity = Gravity.CENTER;
-        retryBtn.setLayoutParams(btnParams);
-        retryBtn.setOnClickListener(v -> {
-            hasMainFrameError = false;
-            if (webView != null) {
-                webView.loadUrl(APP_URL);
-            }
-        });
-        container.addView(retryBtn);
-
-        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        cardParams.gravity = Gravity.CENTER;
-        int margin = (int) (20 * getResources().getDisplayMetrics().density);
-        cardParams.setMargins(margin, margin, margin, margin);
-        overlay.addView(container, cardParams);
-
-        return overlay;
+        return bar;
     }
 
-    private void showOfflineOverlay(WebView view) {
+    private void showOfflineBar(WebView view) {
         if (isFinishing() || isDestroyed()) return;
         if (view != null) {
             view.stopLoading();
         }
-        if (offlineOverlay != null) {
-            offlineOverlay.setVisibility(View.VISIBLE);
-            offlineOverlay.setElevation(200f);
-            offlineOverlay.setTranslationZ(200f);
-            offlineOverlay.bringToFront();
+        if (offlineBottomBar != null) {
+            offlineBottomBar.setVisibility(View.VISIBLE);
+            offlineBottomBar.setElevation(200f);
+            offlineBottomBar.setTranslationZ(200f);
+            offlineBottomBar.bringToFront();
+        }
+        startAutoRetry();
+    }
+
+    private void hideOfflineBar() {
+        if (offlineBottomBar != null) {
+            offlineBottomBar.setVisibility(View.GONE);
         }
     }
 
-    private void hideOfflineOverlay() {
-        if (offlineOverlay != null) {
-            offlineOverlay.setVisibility(View.GONE);
+    private void startAutoRetry() {
+        stopAutoRetry();
+        autoRetryRunnable = new Runnable() {
+            @Override
+            public void run() {
+                if (isFinishing() || isDestroyed() || webView == null) return;
+                if (hasMainFrameError) {
+                    webView.loadUrl(APP_URL);
+                    mainHandler.postDelayed(this, 4000);
+                }
+            }
+        };
+        mainHandler.postDelayed(autoRetryRunnable, 4000);
+    }
+
+    private void stopAutoRetry() {
+        if (autoRetryRunnable != null) {
+            mainHandler.removeCallbacks(autoRetryRunnable);
+            autoRetryRunnable = null;
         }
     }
 
@@ -328,6 +317,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        stopAutoRetry();
         if (retryScanRunnable != null) {
             mainHandler.removeCallbacks(retryScanRunnable);
         }
