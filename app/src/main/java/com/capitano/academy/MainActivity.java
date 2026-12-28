@@ -24,7 +24,6 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import com.onesignal.Continue;
 import com.onesignal.OneSignal;
@@ -32,21 +31,12 @@ import com.onesignal.OneSignal;
 public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
-    private LinearLayout offlineCard;
-    private AlertDialog offlineDialog;
-    private boolean isShowingOfflineScreen = false;
+    private FrameLayout offlineOverlay;
+    private boolean hasMainFrameError = false;
     private static final String APP_URL = "https://capitano-academy.saiedm1987.workers.dev";
     private String currentExternalId = null;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private Runnable retryScanRunnable;
-
-    private static final String OFFLINE_BG_HTML =
-            "<html><body style='margin:0;background:#0f2a1d;display:flex;align-items:flex-start;"
-            + "justify-content:center;font-family:sans-serif;color:#e8f5e9;text-align:center;padding-top:70px;'>"
-            + "<div>"
-            + "<div style='font-size:24px;font-weight:700;margin-bottom:8px;'>Capitano Academy</div>"
-            + "<div style='font-size:14px;opacity:0.85;'>في انتظار الاتصال بالإنترنت...</div>"
-            + "</div></body></html>";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -59,23 +49,24 @@ public class MainActivity extends AppCompatActivity {
             OneSignal.getNotifications().requestPermission(false, Continue.none());
         }
 
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.parseColor("#0f2a1d"));
+
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#0f2a1d"));
-        setContentView(webView, new ViewGroup.LayoutParams(
+        root.addView(webView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
 
-        offlineCard = createOfflineCard();
-        offlineCard.setVisibility(View.GONE);
-        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(
+        offlineOverlay = createOfflineOverlay();
+        offlineOverlay.setVisibility(View.GONE);
+        root.addView(offlineOverlay, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        cardParams.gravity = Gravity.CENTER;
-        int margin = (int) (20 * getResources().getDisplayMetrics().density);
-        cardParams.setMargins(margin, margin, margin, margin);
-        addContentView(offlineCard, cardParams);
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        setContentView(root);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -114,11 +105,18 @@ public class MainActivity extends AppCompatActivity {
             }
 
             @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                super.onPageStarted(view, url, favicon);
+                if (url != null && url.startsWith(APP_URL)) {
+                    hasMainFrameError = false;
+                }
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                if (url != null && url.startsWith(APP_URL)) {
-                    isShowingOfflineScreen = false;
-                    hideOfflineUi();
+                if (!hasMainFrameError && url != null && url.startsWith(APP_URL)) {
+                    hideOfflineOverlay();
                 }
                 runExternalIdScan(view);
 
@@ -137,7 +135,8 @@ public class MainActivity extends AppCompatActivity {
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 super.onReceivedError(view, request, error);
                 if (request != null && request.isForMainFrame()) {
-                    mainHandler.post(() -> showOfflineUi(view));
+                    hasMainFrameError = true;
+                    mainHandler.post(() -> showOfflineOverlay(view));
                 }
             }
 
@@ -146,7 +145,8 @@ public class MainActivity extends AppCompatActivity {
             public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
                 super.onReceivedError(view, errorCode, description, failingUrl);
                 if (failingUrl == null || failingUrl.equals(view.getUrl()) || failingUrl.startsWith(APP_URL)) {
-                    mainHandler.post(() -> showOfflineUi(view));
+                    hasMainFrameError = true;
+                    mainHandler.post(() -> showOfflineOverlay(view));
                 }
             }
         });
@@ -155,7 +155,12 @@ public class MainActivity extends AppCompatActivity {
         webView.loadUrl(APP_URL);
     }
 
-    private LinearLayout createOfflineCard() {
+    private FrameLayout createOfflineOverlay() {
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.parseColor("#0f2a1d"));
+        overlay.setClickable(true);
+        overlay.setFocusable(true);
+
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
         container.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
@@ -168,11 +173,19 @@ public class MainActivity extends AppCompatActivity {
         bg.setStroke((int) (2f * getResources().getDisplayMetrics().density), Color.parseColor("#1B5E20"));
         container.setBackground(bg);
 
+        TextView brand = new TextView(this);
+        brand.setText("Capitano Academy");
+        brand.setTextColor(Color.parseColor("#2E7D32"));
+        brand.setTextSize(13f);
+        brand.setTypeface(null, android.graphics.Typeface.BOLD);
+        container.addView(brand);
+
         TextView title = new TextView(this);
         title.setText("تعذر الاتصال بالإنترنت");
         title.setTextColor(Color.parseColor("#1B5E20"));
         title.setTextSize(18f);
         title.setTypeface(null, android.graphics.Typeface.BOLD);
+        title.setPadding(0, (int) (4 * getResources().getDisplayMetrics().density), 0, 0);
         container.addView(title);
 
         TextView msg = new TextView(this);
@@ -193,42 +206,41 @@ public class MainActivity extends AppCompatActivity {
         btnParams.gravity = Gravity.CENTER;
         retryBtn.setLayoutParams(btnParams);
         retryBtn.setOnClickListener(v -> {
-            hideOfflineUi();
+            hasMainFrameError = false;
             if (webView != null) {
                 webView.loadUrl(APP_URL);
             }
         });
         container.addView(retryBtn);
 
-        return container;
+        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        cardParams.gravity = Gravity.CENTER;
+        int margin = (int) (20 * getResources().getDisplayMetrics().density);
+        cardParams.setMargins(margin, margin, margin, margin);
+        overlay.addView(container, cardParams);
+
+        return overlay;
     }
 
-    private void showOfflineUi(WebView view) {
+    private void showOfflineOverlay(WebView view) {
         if (isFinishing() || isDestroyed()) return;
-
-        if (view != null && !isShowingOfflineScreen) {
-            isShowingOfflineScreen = true;
+        if (view != null) {
             view.stopLoading();
-            view.loadDataWithBaseURL(APP_URL, OFFLINE_BG_HTML, "text/html", "utf-8", null);
         }
-
-        if (offlineCard != null) {
-            offlineCard.setVisibility(View.VISIBLE);
-            offlineCard.setElevation(100f);
-            offlineCard.setTranslationZ(100f);
-            offlineCard.bringToFront();
+        if (offlineOverlay != null) {
+            offlineOverlay.setVisibility(View.VISIBLE);
+            offlineOverlay.setElevation(200f);
+            offlineOverlay.setTranslationZ(200f);
+            offlineOverlay.bringToFront();
         }
     }
 
-    private void hideOfflineUi() {
-        if (offlineCard != null) {
-            offlineCard.setVisibility(View.GONE);
-        }
-        if (offlineDialog != null && offlineDialog.isShowing()) {
-            try {
-                offlineDialog.dismiss();
-            } catch (Exception ignored) {
-            }
+    private void hideOfflineOverlay() {
+        if (offlineOverlay != null) {
+            offlineOverlay.setVisibility(View.GONE);
         }
     }
 
@@ -316,7 +328,6 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        hideOfflineUi();
         if (retryScanRunnable != null) {
             mainHandler.removeCallbacks(retryScanRunnable);
         }
