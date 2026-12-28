@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -19,6 +20,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -30,6 +32,7 @@ import com.onesignal.OneSignal;
 public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
+    private LinearLayout offlineCard;
     private AlertDialog offlineDialog;
     private boolean isShowingOfflineScreen = false;
     private static final String APP_URL = "https://capitano-academy.saiedm1987.workers.dev";
@@ -38,10 +41,10 @@ public class MainActivity extends AppCompatActivity {
     private Runnable retryScanRunnable;
 
     private static final String OFFLINE_BG_HTML =
-            "<html><body style='margin:0;background:#0f2a1d;display:flex;align-items:center;"
-            + "justify-content:center;font-family:sans-serif;color:#e8f5e9;text-align:center;'>"
-            + "<div style='padding:24px;'>"
-            + "<div style='font-size:22px;font-weight:700;margin-bottom:8px;'>Capitano Academy</div>"
+            "<html><body style='margin:0;background:#0f2a1d;display:flex;align-items:flex-start;"
+            + "justify-content:center;font-family:sans-serif;color:#e8f5e9;text-align:center;padding-top:90px;'>"
+            + "<div>"
+            + "<div style='font-size:24px;font-weight:700;margin-bottom:8px;'>Capitano Academy</div>"
             + "<div style='font-size:14px;opacity:0.85;'>في انتظار الاتصال بالإنترنت...</div>"
             + "</div></body></html>";
 
@@ -56,9 +59,28 @@ public class MainActivity extends AppCompatActivity {
             OneSignal.getNotifications().requestPermission(false, Continue.none());
         }
 
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.parseColor("#0f2a1d"));
+
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#0f2a1d"));
-        setContentView(webView);
+        root.addView(webView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        offlineCard = createOfflineCard();
+        offlineCard.setVisibility(View.GONE);
+        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        cardParams.gravity = Gravity.CENTER;
+        int margin = (int) (20 * getResources().getDisplayMetrics().density);
+        cardParams.setMargins(margin, margin, margin, margin);
+        root.addView(offlineCard, cardParams);
+
+        setContentView(root);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -101,7 +123,7 @@ public class MainActivity extends AppCompatActivity {
                 super.onPageFinished(view, url);
                 if (url != null && url.startsWith(APP_URL)) {
                     isShowingOfflineScreen = false;
-                    dismissOfflineDialog();
+                    hideOfflineUi();
                 }
                 runExternalIdScan(view);
 
@@ -120,7 +142,7 @@ public class MainActivity extends AppCompatActivity {
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 super.onReceivedError(view, request, error);
                 if (request != null && request.isForMainFrame()) {
-                    mainHandler.post(() -> showOfflineDialog(view));
+                    mainHandler.post(() -> showOfflineUi(view));
                 }
             }
 
@@ -129,7 +151,7 @@ public class MainActivity extends AppCompatActivity {
             public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
                 super.onReceivedError(view, errorCode, description, failingUrl);
                 if (failingUrl == null || failingUrl.equals(view.getUrl()) || failingUrl.startsWith(APP_URL)) {
-                    mainHandler.post(() -> showOfflineDialog(view));
+                    mainHandler.post(() -> showOfflineUi(view));
                 }
             }
         });
@@ -138,20 +160,10 @@ public class MainActivity extends AppCompatActivity {
         webView.loadUrl(APP_URL);
     }
 
-    private void showOfflineDialog(WebView view) {
-        if (isFinishing() || isDestroyed()) return;
-
-        if (view != null && !isShowingOfflineScreen) {
-            isShowingOfflineScreen = true;
-            view.stopLoading();
-            view.loadDataWithBaseURL(APP_URL, OFFLINE_BG_HTML, "text/html", "utf-8", null);
-        }
-
-        if (offlineDialog != null && offlineDialog.isShowing()) return;
-
+    private LinearLayout createOfflineCard() {
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
-        container.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_RTL);
+        container.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         int pad = (int) (20 * getResources().getDisplayMetrics().density);
         container.setPadding(pad, pad, pad, pad);
 
@@ -186,25 +198,36 @@ public class MainActivity extends AppCompatActivity {
         btnParams.gravity = Gravity.CENTER;
         retryBtn.setLayoutParams(btnParams);
         retryBtn.setOnClickListener(v -> {
-            dismissOfflineDialog();
+            hideOfflineUi();
             if (webView != null) {
                 webView.loadUrl(APP_URL);
             }
         });
         container.addView(retryBtn);
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setView(container);
-        builder.setCancelable(false);
-
-        offlineDialog = builder.create();
-        if (offlineDialog.getWindow() != null) {
-            offlineDialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        }
-        offlineDialog.show();
+        return container;
     }
 
-    private void dismissOfflineDialog() {
+    private void showOfflineUi(WebView view) {
+        if (isFinishing() || isDestroyed()) return;
+
+        if (view != null && !isShowingOfflineScreen) {
+            isShowingOfflineScreen = true;
+            view.stopLoading();
+            view.loadDataWithBaseURL(APP_URL, OFFLINE_BG_HTML, "text/html", "utf-8", null);
+        }
+
+        if (offlineCard != null) {
+            offlineCard.setVisibility(View.VISIBLE);
+            offlineCard.bringToFront();
+            offlineCard.setElevation(24f);
+        }
+    }
+
+    private void hideOfflineUi() {
+        if (offlineCard != null) {
+            offlineCard.setVisibility(View.GONE);
+        }
         if (offlineDialog != null && offlineDialog.isShowing()) {
             try {
                 offlineDialog.dismiss();
@@ -297,7 +320,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        dismissOfflineDialog();
+        hideOfflineUi();
         if (retryScanRunnable != null) {
             mainHandler.removeCallbacks(retryScanRunnable);
         }
