@@ -2,10 +2,16 @@ package com.capitano.academy;
 
 import android.annotation.SuppressLint;
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkInfo;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -172,7 +178,32 @@ public class MainActivity extends AppCompatActivity {
         });
 
         webView.setWebChromeClient(new WebChromeClient());
-        webView.loadUrl(APP_URL);
+        if (isNetworkAvailable()) {
+            webView.loadUrl(APP_URL);
+        } else {
+            hasMainFrameError = true;
+            showOfflineBar(webView);
+        }
+    }
+
+    private boolean isNetworkAvailable() {
+        ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) return false;
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            Network network = cm.getActiveNetwork();
+            if (network == null) return false;
+            NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+            return caps != null && (
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                    || caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+                    || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+            );
+        } else {
+            @SuppressWarnings("deprecation")
+            NetworkInfo activeNetwork = cm.getActiveNetworkInfo();
+            return activeNetwork != null && activeNetwork.isConnected();
+        }
     }
 
     private LinearLayout createOfflineBottomBar() {
@@ -234,12 +265,16 @@ public class MainActivity extends AppCompatActivity {
             public void run() {
                 if (isFinishing() || isDestroyed() || webView == null) return;
                 if (hasMainFrameError) {
-                    webView.loadUrl(APP_URL);
-                    mainHandler.postDelayed(this, 5000);
+                    if (isNetworkAvailable()) {
+                        isShowingOfflineHtml = false;
+                        webView.loadUrl(APP_URL);
+                    } else {
+                        mainHandler.postDelayed(this, 3000);
+                    }
                 }
             }
         };
-        mainHandler.postDelayed(autoRetryRunnable, 5000);
+        mainHandler.postDelayed(autoRetryRunnable, 3000);
     }
 
     private void stopAutoRetry() {
