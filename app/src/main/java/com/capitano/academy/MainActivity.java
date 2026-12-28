@@ -32,11 +32,21 @@ public class MainActivity extends AppCompatActivity {
     private WebView webView;
     private LinearLayout offlineBottomBar;
     private boolean hasMainFrameError = false;
+    private boolean isShowingOfflineHtml = false;
     private static final String APP_URL = "https://capitano-academy.saiedm1987.workers.dev";
     private String currentExternalId = null;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private Runnable retryScanRunnable;
     private Runnable autoRetryRunnable;
+
+    private static final String OFFLINE_SCREEN_HTML =
+            "<html><head><meta name='viewport' content='width=device-width,initial-scale=1.0'/></head>"
+            + "<body style='margin:0;background:#0f2a1d;color:#e8f5e9;font-family:sans-serif;"
+            + "display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;'>"
+            + "<div style='padding:24px;margin-bottom:90px;'>"
+            + "<div style='font-size:24px;font-weight:700;margin-bottom:8px;'>Capitano Academy</div>"
+            + "<div style='font-size:14px;opacity:0.85;'>في انتظار الاتصال بالإنترنت...</div>"
+            + "</div></body></html>";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -121,6 +131,7 @@ public class MainActivity extends AppCompatActivity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 if (!hasMainFrameError && url != null && url.startsWith(APP_URL)) {
+                    isShowingOfflineHtml = false;
                     hideOfflineBar();
                     stopAutoRetry();
                 }
@@ -141,8 +152,11 @@ public class MainActivity extends AppCompatActivity {
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 super.onReceivedError(view, request, error);
                 if (request != null && request.isForMainFrame()) {
-                    hasMainFrameError = true;
-                    mainHandler.post(() -> showOfflineBar(view));
+                    String failingUrl = request.getUrl() != null ? request.getUrl().toString() : "";
+                    if (failingUrl.startsWith(APP_URL)) {
+                        hasMainFrameError = true;
+                        mainHandler.post(() -> showOfflineBar(view));
+                    }
                 }
             }
 
@@ -150,7 +164,7 @@ public class MainActivity extends AppCompatActivity {
             @SuppressWarnings("deprecation")
             public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
                 super.onReceivedError(view, errorCode, description, failingUrl);
-                if (failingUrl == null || failingUrl.equals(view.getUrl()) || failingUrl.startsWith(APP_URL)) {
+                if (failingUrl != null && failingUrl.startsWith(APP_URL)) {
                     hasMainFrameError = true;
                     mainHandler.post(() -> showOfflineBar(view));
                 }
@@ -193,8 +207,10 @@ public class MainActivity extends AppCompatActivity {
 
     private void showOfflineBar(WebView view) {
         if (isFinishing() || isDestroyed()) return;
-        if (view != null) {
+        if (view != null && !isShowingOfflineHtml) {
+            isShowingOfflineHtml = true;
             view.stopLoading();
+            view.loadDataWithBaseURL("about:blank", OFFLINE_SCREEN_HTML, "text/html", "utf-8", null);
         }
         if (offlineBottomBar != null) {
             offlineBottomBar.setVisibility(View.VISIBLE);
@@ -219,11 +235,11 @@ public class MainActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed() || webView == null) return;
                 if (hasMainFrameError) {
                     webView.loadUrl(APP_URL);
-                    mainHandler.postDelayed(this, 4000);
+                    mainHandler.postDelayed(this, 5000);
                 }
             }
         };
-        mainHandler.postDelayed(autoRetryRunnable, 4000);
+        mainHandler.postDelayed(autoRetryRunnable, 5000);
     }
 
     private void stopAutoRetry() {
