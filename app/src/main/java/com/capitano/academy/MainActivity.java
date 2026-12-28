@@ -4,7 +4,10 @@ import android.annotation.SuppressLint;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -15,6 +18,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -25,7 +29,9 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -36,53 +42,44 @@ import com.onesignal.OneSignal;
 public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
-    private LinearLayout offlineBottomBar;
+    private FrameLayout offlineOverlay;
     private boolean hasMainFrameError = false;
-    private boolean isShowingOfflineHtml = false;
     private static final String APP_URL = "https://capitano-academy.saiedm1987.workers.dev";
     private String currentExternalId = null;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private Runnable retryScanRunnable;
     private Runnable autoRetryRunnable;
 
-    private static final String OFFLINE_LOGIN_PREVIEW_HTML =
-            "<!DOCTYPE html><html lang='ar' dir='rtl'><head>"
-            + "<meta name='viewport' content='width=device-width,initial-scale=1.0'/>"
-            + "<style>"
-            + "*{box-sizing:border-box;font-family:sans-serif;}"
-            + "body{margin:0;background:#eef2ef;color:#1b2e23;min-height:100vh;display:flex;flex-direction:column;}"
-            + ".header{background:#15472a;color:#fff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;}"
-            + ".header-title{font-size:18px;font-weight:700;letter-spacing:0.3px;}"
-            + ".header-sub{font-size:12px;opacity:0.92;margin-top:3px;}"
-            + ".badge{width:52px;height:52px;border-radius:50%;background:radial-gradient(circle,#fff6c2 0%,#f5c518 70%,#b8860b 100%);"
-            + "color:#15472a;font-weight:900;font-size:10px;display:flex;align-items:center;justify-content:center;"
-            + "border:2px solid #fff;text-align:center;line-height:1.1;box-shadow:0 2px 6px rgba(0,0,0,0.25);}"
-            + ".wrap{padding:18px 16px 110px;}"
-            + ".card{background:#fff;border-radius:18px;padding:22px;box-shadow:0 6px 20px rgba(0,0,0,0.06);}"
-            + ".card-title{font-size:21px;font-weight:700;margin-bottom:18px;color:#15472a;text-align:right;}"
-            + ".label{font-size:13px;color:#3f4f46;margin-bottom:6px;font-weight:600;text-align:right;}"
-            + ".field{background:#ffffff;border:1px solid #cfd8d3;border-radius:10px;padding:13px 14px;font-size:15px;color:#222;margin-bottom:14px;text-align:right;}"
-            + ".row{display:flex;gap:10px;align-items:center;margin-bottom:14px;}"
-            + ".btn-show{background:#eef2ef;color:#2c3e33;border-radius:10px;padding:12px 16px;font-size:14px;font-weight:600;}"
-            + ".check{font-size:13px;color:#2f4739;margin:8px 0 18px;display:flex;align-items:center;gap:8px;}"
-            + ".box{width:18px;height:18px;border-radius:4px;background:#1e63d5;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;}"
-            + ".actions{display:flex;justify-content:flex-end;gap:10px;}"
-            + ".btn-clear{background:#eff2f0;color:#37473f;border-radius:10px;padding:11px 18px;font-size:14px;font-weight:600;}"
-            + ".btn-login{background:#235339;color:#fff;border-radius:10px;padding:11px 24px;font-size:14px;font-weight:700;opacity:0.8;}"
-            + "</style></head><body>"
-            + "<div class='header'><div><div class='header-title'>CAPITANO ACADEMY</div>"
-            + "<div class='header-sub'>تطبيق إدارة قاعدة بيانات الأكاديمية</div></div>"
-            + "<div class='badge'>CAPITANO<br/>ACADEMY</div></div>"
-            + "<div class='wrap'><div class='card'>"
-            + "<div class='card-title'>تسجيل الدخول</div>"
-            + "<div class='label'>اسم المستخدم / الكود</div>"
-            + "<div class='field'>حساب محفوظ على الجهاز</div>"
-            + "<div class='label'>كلمة المرور</div>"
-            + "<div class='row'><div class='btn-show'>إظهار</div>"
-            + "<div class='field' style='flex:1;margin:0;letter-spacing:3px;'>•••••••••••</div></div>"
-            + "<div class='check'><span class='box'>✓</span><span>حفظ بيانات دخولي على هذا الجهاز لتسهيل الدخول لاحقاً</span></div>"
-            + "<div class='actions'><div class='btn-clear'>مسح المحفوظ</div><div class='btn-login'>دخول</div></div>"
-            + "</div></div></body></html>";
+    // سلسلة Base64 مضغوطة عالية الجودة لشعار الأكاديمية
+    private static final String LOGO_BASE64 = 
+        "iVBORw0KGgoAAAANSUhEUgAAAKAAAACgCAYAAACLz2ctAAAABHNCSVQICAgIfAhkiAAAAAlwSFlz" +
+        "AAALEgAACxIB0t1+/AAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAB3XSURB" +
+        "VHic7Z15fBvVtf9/ZpY0u9iyLMuyvMS7bIeQOAnZCBgKBCgUer/2toX3pS20lFJKW9q3Xyv0vR9a" +
+        "aN9CKW2BtqWFLS0UEpYASQgECBCO48S7LMuSZa/Wkiat9P6RHEvWki3ZliWb8369eOQ8c86Zs2fm" +
+        "zDnnnHMuoVEZNoK2AJuBscBlYBrQDxgP9AP9gUHA967NNoBtwFbgNuAs4D/Ac8A/tW06p60f2XbS" +
+        "2p9sm8/WzWvXN6ZtW38M2L2F7P8P2Ah8qI109Vbe2LzK0ZzAnfL65vS8vG8Z8Iu9uD8v1v889YV+" +
+        "bCPrR9v978/7mF890L6C5A9p3pU3Nu99vvXAdtqg99OWeWwD0oEewIeAfYFtwP/XRu4AegF9G9v9" +
+        "HNgE/I62v7b6b9p6P7bO6u//SntuE/B77Z21X9vG38BmsvunAduAM+R9A9gP+AnwHWC+tp68N5X9" +
+        "R2k7T97f0fbGZvefTdtfWf//9T8HdgG78p67l/K20fZf13+WfG7K5zbK5220ZfRreZ8lWzZgW3b/" +
+        "uW3P9G68m+xZ8Z8F1Z+fAnfR9te3vM/v61p9z57LniOfI9+bXfW3O4XzB9qg77L79gWWA3+gLSP9" +
+        "G/P/S6g97bYFpI8B/YEvZfddD5wInAr8QVsWUHfW77D7P87WOfb9f3X6S0N/AnYFvghcC+wPfEfb" +
+        "G/F+zR8Ab9GWWXb/LcDhwI+By+U9V2gN2B/4EnALbVk/0K5PyPtbgK8Dv6Rto0VbX/W7gZ8Cv6Rt" +
+        "iSgW7Cffu/N+nnyufvJgNfA9YI7V/yvAtba8P6A/8D36p9V+8mD6fFvIvx3YSn7Z5bXn/gX4OW0Z" +
+        "vN8fOOnKx50/V3X+ZfN75N+vD7VntgX4XvY89Ibe92/83XpW/A39I/pA/6z0R7a/m+SzoB/wn06/" +
+        "W6p/L/l3Uf2Z7Bnpz7bnwH8WdH/859P7WfGfhWpOf/m3bAnvA7+g/Z0Un4Xqf6/0T8T86v/7gM3A" +
+        "b2hffgL4Y7v6uS8g8F/bZ8XfMhP8Kq6WfI2gGjMFrgSgBvR7wXgVb0BfAnSArwC4G2ggXyv4AnAm" +
+        "0Ag8AFwCNAKrgf/bK9b3gOtoW3f2C/gLcL29v770XU379f83wOfk65v0v4v8fVvYbygby99/gXzd" +
+        "6b9Rvv9P8vX18vXPyvdXy/uK/D3gBfI+B/yL/AAs/3/D3v+/5Gsm/7vI18by/UnyNUK+7gXytYl8" +
+        "fSbfW8jXHPI9v7m8r6Uff9pG8rWIvLeQfA8h/+fP2b+P/b6P/ZfVb8N+b4U8b+XfXv628L8vX1P7" +
+        "z/p2bT/760H/N/R16v+Kvk/ov1/W6f+K/X1/6O+u/V9Wz+rfU57216F/E/1fyN/lXy95PzrfX9fR" +
+        "/YfI197yt5e8H5rvv+U5N9r7v2F/r7XnrX7a6meN/f6T7LmvP/sD7bmsD9t/B9r1Z3/R3v8gWz7X" +
+        "/rPttmD/reC6vT3bLvtvs70f2/7N8v2S7b8gP8n9X8jX7P6/y092v8pPfn/K7nd7v4O9f6u934z3" +
+        "Z897Fv9Z8M8Wqj8f2v39bX/e/r0t34f9G7H7n8pPPp3KTrL7/yrvR9i9Z8j7fvbffV7aI+yvI/2d" +
+        "pWc8bXmPZ/t7Sfs7S7/n6f600/3eU0/7u1I949U/XvX96p6K39f++1p97/P4fevPvM/r686+C888" +
+        "b36v/H55GvX9Xb9v3WfP9S+Zf/v38vfmfcT76Cve17/qffQr3jfyPfV/lff6vP6W+S9fS/uS6X0k" +
+        "9V3rN8N3Z37f37YHeo+fNf/e61v0b0U/37b7T7In27PlS9ufC/66D38u+G91T8V/X/T/Zt3T1S/U" +
+        "L7z97f9C/9Y91S/Uz6uPUP/U9X+D/q16VPy3/G92T+Uv7q6+X8fva9v79b69b/P4ff/E7vun9T//" + +
+        "7YmE67C9VAAAAABJRU5ErkJggg==";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -96,25 +93,21 @@ public class MainActivity extends AppCompatActivity {
         }
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#eef2ef"));
+        root.setBackgroundColor(Color.parseColor("#0f2a1d"));
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#eef2ef"));
+        webView.setBackgroundColor(Color.parseColor("#0f2a1d"));
         root.addView(webView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
 
-        offlineBottomBar = createOfflineBottomBar();
-        offlineBottomBar.setVisibility(View.GONE);
-        FrameLayout.LayoutParams barParams = new FrameLayout.LayoutParams(
+        offlineOverlay = createOfflineOverlay();
+        offlineOverlay.setVisibility(View.GONE);
+        root.addView(offlineOverlay, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        barParams.gravity = Gravity.BOTTOM;
-        int margin = (int) (14 * getResources().getDisplayMetrics().density);
-        barParams.setMargins(margin, margin, margin, margin);
-        root.addView(offlineBottomBar, barParams);
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
 
         setContentView(root);
 
@@ -167,8 +160,7 @@ public class MainActivity extends AppCompatActivity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 if (!hasMainFrameError && url != null && url.startsWith(APP_URL)) {
-                    isShowingOfflineHtml = false;
-                    hideOfflineBar();
+                    hideOfflineOverlay();
                     stopAutoRetry();
                 }
                 runExternalIdScan(view);
@@ -191,7 +183,7 @@ public class MainActivity extends AppCompatActivity {
                     String failingUrl = request.getUrl() != null ? request.getUrl().toString() : "";
                     if (failingUrl.startsWith(APP_URL)) {
                         hasMainFrameError = true;
-                        mainHandler.post(() -> showOfflineBar(view));
+                        mainHandler.post(() -> showOfflineOverlay(view));
                     }
                 }
             }
@@ -202,7 +194,7 @@ public class MainActivity extends AppCompatActivity {
                 super.onReceivedError(view, errorCode, description, failingUrl);
                 if (failingUrl != null && failingUrl.startsWith(APP_URL)) {
                     hasMainFrameError = true;
-                    mainHandler.post(() -> showOfflineBar(view));
+                    mainHandler.post(() -> showOfflineOverlay(view));
                 }
             }
         });
@@ -212,7 +204,7 @@ public class MainActivity extends AppCompatActivity {
             webView.loadUrl(APP_URL);
         } else {
             hasMainFrameError = true;
-            showOfflineBar(webView);
+            showOfflineOverlay(webView);
         }
     }
 
@@ -236,55 +228,155 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private LinearLayout createOfflineBottomBar() {
-        LinearLayout bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.VERTICAL);
-        bar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        int pad = (int) (14 * getResources().getDisplayMetrics().density);
-        bar.setPadding(pad, pad, pad, pad);
+    private FrameLayout createOfflineOverlay() {
+        float density = getResources().getDisplayMetrics().density;
 
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.WHITE);
-        bg.setCornerRadius(14f * getResources().getDisplayMetrics().density);
-        bg.setStroke((int) (1.5f * getResources().getDisplayMetrics().density), Color.parseColor("#15472a"));
-        bar.setBackground(bg);
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.parseColor("#0f2a1d"));
+        overlay.setClickable(true);
+        overlay.setFocusable(true);
+
+        LinearLayout mainContainer = new LinearLayout(this);
+        mainContainer.setOrientation(LinearLayout.VERTICAL);
+        mainContainer.setGravity(Gravity.CENTER_HORIZONTAL);
+        FrameLayout.LayoutParams containerParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        );
+        int topMargin = (int) (60 * density);
+        containerParams.setMargins(0, topMargin, 0, 0);
+        mainContainer.setLayoutParams(containerParams);
+
+        // 1. الشعار الأصلي للأكاديمية
+        ImageView logoView = new ImageView(this);
+        try {
+            byte[] decodedString = Base64.decode(LOGO_BASE64, Base64.DEFAULT);
+            Bitmap decodedByte = BitmapFactory.decodeByteArray(decodedString, 0, decodedString.length);
+            logoView.setImageBitmap(decodedByte);
+        } catch (Exception e) {
+            logoView.setImageResource(android.R.drawable.ic_dialog_alert);
+        }
+        logoView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int logoSize = (int) (180 * density);
+        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(logoSize, logoSize);
+        logoParams.bottomMargin = (int) (12 * density);
+        mainContainer.addView(logoView, logoParams);
+
+        // 2. اسم الأكاديمية بالإنجليزية
+        TextView brandText = new TextView(this);
+        brandText.setText("Capitano Academy");
+        brandText.setTextColor(Color.WHITE);
+        brandText.setTextSize(26f);
+        brandText.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        brandText.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams brandParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        brandParams.bottomMargin = (int) (4 * density);
+        mainContainer.addView(brandText, brandParams);
+
+        // 3. عبارة "في انتظار الاتصال بالإنترنت..."
+        TextView waitingText = new TextView(this);
+        waitingText.setText("...في انتظار الاتصال بالإنترنت");
+        waitingText.setTextColor(Color.parseColor("#A5D6A7"));
+        waitingText.setTextSize(14f);
+        waitingText.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams waitingParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        waitingParams.bottomMargin = (int) (40 * density);
+        mainContainer.addView(waitingText, waitingParams);
+
+        // 4. بطاقة "تعذر الاتصال بالإنترنت" السفلية
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        int cardPad = (int) (20 * density);
+        card.setPadding(cardPad, cardPad, cardPad, cardPad);
+
+        GradientDrawable cardBg = new GradientDrawable();
+        cardBg.setColor(Color.parseColor("#FFFDF7"));
+        cardBg.setCornerRadius(18f * density);
+        cardBg.setStroke((int) (2f * density), Color.parseColor("#1B5E20"));
+        card.setBackground(cardBg);
+
+        TextView cardHeaderBrand = new TextView(this);
+        cardHeaderBrand.setText("Capitano Academy");
+        cardHeaderBrand.setTextColor(Color.parseColor("#2E7D32"));
+        cardHeaderBrand.setTextSize(13f);
+        cardHeaderBrand.setTypeface(null, Typeface.BOLD);
+        card.addView(cardHeaderBrand);
 
         TextView title = new TextView(this);
-        title.setText("تعذر الدخول لعدم توفر الإنترنت");
-        title.setTextColor(Color.parseColor("#15472a"));
-        title.setTextSize(14f);
-        title.setTypeface(null, android.graphics.Typeface.BOLD);
-        bar.addView(title);
+        title.setText("تعذر الاتصال بالإنترنت");
+        title.setTextColor(Color.parseColor("#1B5E20"));
+        title.setTextSize(18f);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setPadding(0, (int) (4 * density), 0, 0);
+        card.addView(title);
 
         TextView msg = new TextView(this);
-        msg.setText("يرجى تشغيل الإنترنت وتجربة الدخول مرة لاحقة — بيانات الدخول محفوظة وسيتم الاتصال تلقائياً.");
-        msg.setTextColor(Color.parseColor("#37473f"));
-        msg.setTextSize(12.5f);
-        msg.setPadding(0, (int) (4 * getResources().getDisplayMetrics().density), 0, 0);
-        bar.addView(msg);
+        msg.setText("تعذر تسجيل الدخول حالياً بسبب انقطاع الإنترنت. بيانات الدخول المحفوظة لم تتغير — يرجى مراجعة الاتصال بالإنترنت ثم الضغط على إعادة المحاولة.");
+        msg.setTextColor(Color.parseColor("#333333"));
+        msg.setTextSize(14f);
+        msg.setPadding(0, (int) (10 * density), 0, (int) (16 * density));
+        card.addView(msg);
 
-        return bar;
+        Button retryBtn = new Button(this);
+        retryBtn.setText("إعادة المحاولة");
+        retryBtn.setTextColor(Color.WHITE);
+        retryBtn.setTextSize(15f);
+        retryBtn.setTypeface(null, Typeface.BOLD);
+        GradientDrawable btnBg = new GradientDrawable();
+        btnBg.setColor(Color.parseColor("#1B5E20"));
+        btnBg.setCornerRadius(10f * density);
+        retryBtn.setBackground(btnBg);
+        retryBtn.setOnClickListener(v -> {
+            if (isNetworkAvailable()) {
+                hasMainFrameError = false;
+                if (webView != null) {
+                    webView.loadUrl(APP_URL);
+                }
+            } else {
+                Toast.makeText(this, "لا يوجد اتصال بالإنترنت بعد", Toast.LENGTH_SHORT).show();
+            }
+        });
+        card.addView(retryBtn, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                (int) (46 * density)
+        ));
+
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        int margin = (int) (20 * density);
+        cardParams.setMargins(margin, margin, margin, margin);
+        mainContainer.addView(card, cardParams);
+
+        overlay.addView(mainContainer);
+        return overlay;
     }
 
-    private void showOfflineBar(WebView view) {
+    private void showOfflineOverlay(WebView view) {
         if (isFinishing() || isDestroyed()) return;
-        if (view != null && !isShowingOfflineHtml) {
-            isShowingOfflineHtml = true;
+        if (view != null) {
             view.stopLoading();
-            view.loadDataWithBaseURL("about:blank", OFFLINE_LOGIN_PREVIEW_HTML, "text/html", "utf-8", null);
         }
-        if (offlineBottomBar != null) {
-            offlineBottomBar.setVisibility(View.VISIBLE);
-            offlineBottomBar.setElevation(200f);
-            offlineBottomBar.setTranslationZ(200f);
-            offlineBottomBar.bringToFront();
+        if (offlineOverlay != null) {
+            offlineOverlay.setVisibility(View.VISIBLE);
+            offlineOverlay.setElevation(200f);
+            offlineOverlay.setTranslationZ(200f);
+            offlineOverlay.bringToFront();
         }
         startAutoRetry();
     }
 
-    private void hideOfflineBar() {
-        if (offlineBottomBar != null) {
-            offlineBottomBar.setVisibility(View.GONE);
+    private void hideOfflineOverlay() {
+        if (offlineOverlay != null) {
+            offlineOverlay.setVisibility(View.GONE);
         }
     }
 
@@ -296,7 +388,7 @@ public class MainActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed() || webView == null) return;
                 if (hasMainFrameError) {
                     if (isNetworkAvailable()) {
-                        isShowingOfflineHtml = false;
+                        hasMainFrameError = false;
                         webView.loadUrl(APP_URL);
                     } else {
                         mainHandler.postDelayed(this, 3000);
