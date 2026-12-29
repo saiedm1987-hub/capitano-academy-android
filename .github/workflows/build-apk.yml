@@ -1,14 +1,14 @@
 name: Build Capitano Academy APK
 
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [ main, master ]
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -16,118 +16,38 @@ jobs:
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
           java-version: '17'
+          distribution: 'temurin'
+          cache: gradle
 
       - name: Prepare offline logo and ensure mipmap exists
+        shell: bash
         run: |
-          OFFLINE_LOGO=""
+          set -e
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/mipmap-mdpi app/src/main/res/mipmap-hdpi app/src/main/res/mipmap-xhdpi app/src/main/res/mipmap-xxhdpi app/src/main/res/mipmap-xxxhdpi
           if [ -f "app/src/main/image_e302ed7a.jpg" ]; then
-            OFFLINE_LOGO="app/src/main/image_e302ed7a.jpg"
+            cp -f "app/src/main/image_e302ed7a.jpg" "app/src/main/res/drawable/ic_capitano_logo.jpg"
+            for d in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+              if [ ! -f "app/src/main/res/$d/ic_launcher.png" ] && [ ! -f "app/src/main/res/$d/ic_launcher.jpg" ]; then
+                cp -f "app/src/main/image_e302ed7a.jpg" "app/src/main/res/$d/ic_launcher.jpg"
+              fi
+              if [ ! -f "app/src/main/res/$d/ic_launcher_round.png" ] && [ ! -f "app/src/main/res/$d/ic_launcher_round.jpg" ]; then
+                cp -f "app/src/main/image_e302ed7a.jpg" "app/src/main/res/$d/ic_launcher_round.jpg"
+              fi
+            done
           fi
-
-          if [ -z "$OFFLINE_LOGO" ]; then
-            echo "ERROR: app/src/main/image_e302ed7a.jpg not found!"
-            exit 1
-          fi
-
-          LEGACY_ICON=""
-          for candidate in \
-            "file_00000000cb4062106e3bd793d1d2eb85.png" \
-            "logo.png" \
-            "capitano-logo.png" \
-            "app/logo.png" \
-            "app/src/main/res/drawable/logo.png"; do
-            if [ -f "$candidate" ]; then
-              LEGACY_ICON="$candidate"
-              break
-            fi
-          done
-
-          echo "Using offline logo: $OFFLINE_LOGO"
-          echo "Legacy icon candidate: ${LEGACY_ICON:-NONE}"
-
-          OFFLINE_LOGO="$OFFLINE_LOGO" LEGACY_ICON="$LEGACY_ICON" python3 - << 'EOF'
-          import os, subprocess, shutil, glob
-
-          offline_src = os.environ["OFFLINE_LOGO"]
-          legacy_src = os.environ.get("LEGACY_ICON", "").strip()
-
-          res_dirs = glob.glob("**/src/main/res", recursive=True)
-          if not res_dirs:
-              res_dirs = ["app/src/main/res"]
-
-          mipmap_sizes = {
-              "mipmap-mdpi": 48,
-              "mipmap-hdpi": 72,
-              "mipmap-xhdpi": 96,
-              "mipmap-xxhdpi": 144,
-              "mipmap-xxxhdpi": 192,
-          }
-
-          for res_dir in res_dirs:
-              drawable_dir = os.path.join(res_dir, "drawable")
-              os.makedirs(drawable_dir, exist_ok=True)
-              out_logo = os.path.join(drawable_dir, "ic_capitano_logo.png")
-
-              if shutil.which("convert"):
-                  subprocess.run([
-                      "convert", offline_src,
-                      "-resize", "512x512",
-                      "-background", "#0f2a1d",
-                      "-gravity", "center",
-                      "-extent", "512x512",
-                      "-strip",
-                      out_logo
-                  ], check=True)
-              else:
-                  shutil.copyfile(offline_src, out_logo)
-              print("Wrote offline logo:", out_logo)
-
-              has_existing_mipmap = any(
-                  os.path.exists(os.path.join(res_dir, folder, "ic_launcher.png"))
-                  for folder in mipmap_sizes
-              )
-
-              if not has_existing_mipmap:
-                  icon_source = legacy_src if (legacy_src and os.path.exists(legacy_src)) else out_logo
-                  for folder, px in mipmap_sizes.items():
-                      out_dir = os.path.join(res_dir, folder)
-                      os.makedirs(out_dir, exist_ok=True)
-                      for name in ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]:
-                          out_path = os.path.join(out_dir, name)
-                          if shutil.which("convert"):
-                              subprocess.run([
-                                  "convert", icon_source,
-                                  "-resize", f"{px}x{px}",
-                                  "-background", "#0f2a1d",
-                                  "-gravity", "center",
-                                  "-extent", f"{px}x{px}",
-                                  "-strip",
-                                  out_path
-                              ], check=True)
-                          else:
-                              shutil.copyfile(icon_source, out_path)
-                  print("Generated missing mipmap from:", icon_source)
-              else:
-                  print("Existing mipmap found; preserved.")
-          EOF
 
       - name: Build Debug APK
         env:
-          ANDROID_HOME: /usr/local/lib/android/sdk
-          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
           ONESIGNAL_APP_ID: ${{ secrets.ONESIGNAL_APP_ID }}
-          GRADLE_OPTS: "-Xmx4g -XX:MaxMetaspaceSize=1g -Dorg.gradle.jvmargs=-Xmx4g"
-          _JAVA_OPTIONS: "-Xmx4g"
         run: |
-          echo "sdk.dir=/usr/local/lib/android/sdk" > local.properties
-          chmod +x gradlew
-          rm -rf app/build .gradle/configuration-cache
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon --no-configuration-cache
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: capitano-academy-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: capitano-academy-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
