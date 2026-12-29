@@ -1,4 +1,4 @@
-name: Build Capitano Academy APK
+Name: Build Capitano Academy APK
 
 on:
   push:
@@ -24,24 +24,6 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.5'
-
-      - name: Prepare offline logo and ensure mipmap exists
-        shell: bash
-        run: |
-          set -e
-          mkdir -p app/src/main/res/drawable
-          mkdir -p app/src/main/res/mipmap-mdpi app/src/main/res/mipmap-hdpi app/src/main/res/mipmap-xhdpi app/src/main/res/mipmap-xxhdpi app/src/main/res/mipmap-xxxhdpi
-          if [ -f "app/src/main/image_e302ed7a.jpg" ]; then
-            cp -f "app/src/main/image_e302ed7a.jpg" "app/src/main/res/drawable/ic_capitano_logo.jpg"
-            for d in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
-              if [ ! -f "app/src/main/res/$d/ic_launcher.png" ] && [ ! -f "app/src/main/res/$d/ic_launcher.jpg" ]; then
-                cp -f "app/src/main/image_e302ed7a.jpg" "app/src/main/res/$d/ic_launcher.jpg"
-              fi
-              if [ ! -f "app/src/main/res/$d/ic_launcher_round.png" ] && [ ! -f "app/src/main/res/$d/ic_launcher_round.jpg" ]; then
-                cp -f "app/src/main/image_e302ed7a.jpg" "app/src/main/res/$d/ic_launcher_round.jpg"
-              fi
-            done
-          fi
 
       - name: Build Debug APK
         env:
