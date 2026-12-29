@@ -20,6 +20,11 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
+      - name: Setup Gradle 8.5
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.5'
+
       - name: Prepare offline logo and ensure mipmap exists
         shell: bash
         run: |
@@ -43,8 +48,7 @@ jobs:
           ONESIGNAL_APP_ID: ${{ secrets.ONESIGNAL_APP_ID }}
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          chmod +x ./gradlew
-          ./gradlew assembleDebug --no-daemon --no-configuration-cache
+          gradle assembleDebug --no-daemon --no-configuration-cache
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
