@@ -24,16 +24,22 @@ jobs:
           echo "=== Root files ==="
           ls -la
           SRC_LOGO=""
-          for f in *.png *.jpg *.jpeg *.webp; do
-            if [ -f "$f" ]; then
-              case "$f" in
-                *logo*|*capitano*|file_*|image_*) SRC_LOGO="$f"; break ;;
-              esac
-            fi
-          done
+          if [ -f "app/src/main/image_e302ed7a.jpg" ]; then
+            SRC_LOGO="app/src/main/image_e302ed7a.jpg"
+          fi
+
+          if [ -z "$SRC_LOGO" ]; then
+            for f in *.png *.jpg *.jpeg *.webp; do
+              if [ -f "$f" ]; then
+                case "$f" in
+                  *logo*|*capitano*|image_*) SRC_LOGO="$f"; break ;;
+                esac
+              fi
+            done
+          fi
+
           if [ -z "$SRC_LOGO" ]; then
             for candidate in \
-              "app/src/main/image_e302ed7a.jpg" \
               "file_00000000cb4062106e3bd793d1d2eb85.png" \
               "logo.png" \
               "capitano-logo.png" \
