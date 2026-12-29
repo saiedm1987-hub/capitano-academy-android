@@ -19,32 +19,19 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Generate offline logo and preserve launcher icon
+      - name: Prepare offline logo and ensure mipmap exists
         run: |
-          echo "=== Root files ==="
-          ls -la
-
           OFFLINE_LOGO=""
           if [ -f "app/src/main/image_e302ed7a.jpg" ]; then
             OFFLINE_LOGO="app/src/main/image_e302ed7a.jpg"
           fi
 
           if [ -z "$OFFLINE_LOGO" ]; then
-            for f in *.png *.jpg *.jpeg *.webp; do
-              if [ -f "$f" ]; then
-                case "$f" in
-                  *logo*|*capitano*|image_*) OFFLINE_LOGO="$f"; break ;;
-                esac
-              fi
-            done
-          fi
-
-          if [ -z "$OFFLINE_LOGO" ]; then
-            echo "ERROR: No offline logo image found in repo!"
+            echo "ERROR: app/src/main/image_e302ed7a.jpg not found!"
             exit 1
           fi
 
-          ICON_LOGO=""
+          LEGACY_ICON=""
           for candidate in \
             "file_00000000cb4062106e3bd793d1d2eb85.png" \
             "logo.png" \
@@ -52,21 +39,25 @@ jobs:
             "app/logo.png" \
             "app/src/main/res/drawable/logo.png"; do
             if [ -f "$candidate" ]; then
-              ICON_LOGO="$candidate"
+              LEGACY_ICON="$candidate"
               break
             fi
           done
 
-          echo "Offline logo: $OFFLINE_LOGO"
-          echo "Launcher icon source: ${ICON_LOGO:-PRESERVE_EXISTING}"
+          echo "Using offline logo: $OFFLINE_LOGO"
+          echo "Legacy icon candidate: ${LEGACY_ICON:-NONE}"
 
-          OFFLINE_LOGO="$OFFLINE_LOGO" ICON_LOGO="$ICON_LOGO" python3 - << 'EOF'
-          import os, subprocess, shutil, glob, re
+          OFFLINE_LOGO="$OFFLINE_LOGO" LEGACY_ICON="$LEGACY_ICON" python3 - << 'EOF'
+          import os, subprocess, shutil, glob
 
           offline_src = os.environ["OFFLINE_LOGO"]
-          icon_src = os.environ.get("ICON_LOGO", "").strip()
+          legacy_src = os.environ.get("LEGACY_ICON", "").strip()
 
-          sizes = {
+          res_dirs = glob.glob("**/src/main/res", recursive=True)
+          if not res_dirs:
+              res_dirs = ["app/src/main/res"]
+
+          mipmap_sizes = {
               "mipmap-mdpi": 48,
               "mipmap-hdpi": 72,
               "mipmap-xhdpi": 96,
@@ -74,88 +65,53 @@ jobs:
               "mipmap-xxxhdpi": 192,
           }
 
-          res_dirs = glob.glob("**/src/main/res", recursive=True)
-          if not res_dirs:
-              res_dirs = ["app/src/main/res"]
-
           for res_dir in res_dirs:
-              print("Updating res:", res_dir)
-
               drawable_dir = os.path.join(res_dir, "drawable")
               os.makedirs(drawable_dir, exist_ok=True)
-              drawable_logo = os.path.join(drawable_dir, "ic_capitano_logo.png")
-              tmp_transparent = "/tmp/capitano_offline_transparent.png"
+              out_logo = os.path.join(drawable_dir, "ic_capitano_logo.png")
 
               if shutil.which("convert"):
-                  res = subprocess.run([
-                      "convert", offline_src,
-                      "-alpha", "set",
-                      "-fuzz", "12%",
-                      "-fill", "none",
-                      "-draw", "color 0,0 floodfill",
-                      "-strip",
-                      tmp_transparent
-                  ], check=False)
-                  src_for_extent = tmp_transparent if (res.returncode == 0 and os.path.exists(tmp_transparent)) else offline_src
-
                   subprocess.run([
-                      "convert", src_for_extent,
+                      "convert", offline_src,
                       "-resize", "512x512",
                       "-background", "#0f2a1d",
                       "-gravity", "center",
                       "-extent", "512x512",
                       "-strip",
-                      f"PNG32:{drawable_logo}"
+                      out_logo
                   ], check=True)
               else:
-                  shutil.copyfile(offline_src, drawable_logo)
-              print("Generated offline logo:", drawable_logo)
+                  shutil.copyfile(offline_src, out_logo)
+              print("Wrote offline logo:", out_logo)
 
-              if icon_src and os.path.exists(icon_src):
-                  for folder, px in sizes.items():
+              # التحقق هل ic_launcher.png موجود بالفعل في mipmap
+              has_existing_mipmap = any(
+                  os.path.exists(os.path.join(res_dir, folder, "ic_launcher.png"))
+                  for folder in mipmap_sizes
+              )
+
+              if not has_existing_mipmap:
+                  icon_source = legacy_src if (legacy_src and os.path.exists(legacy_src)) else out_logo
+                  for folder, px in mipmap_sizes.items():
                       out_dir = os.path.join(res_dir, folder)
                       os.makedirs(out_dir, exist_ok=True)
                       for name in ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]:
                           out_path = os.path.join(out_dir, name)
-                          xml_path = os.path.join(out_dir, name.replace(".png", ".xml"))
-                          if os.path.exists(xml_path):
-                              os.remove(xml_path)
                           if shutil.which("convert"):
                               subprocess.run([
-                                  "convert", icon_src,
+                                  "convert", icon_source,
                                   "-resize", f"{px}x{px}",
-                                  "-background", "none",
+                                  "-background", "#0f2a1d",
                                   "-gravity", "center",
                                   "-extent", f"{px}x{px}",
                                   "-strip",
-                                  f"PNG32:{out_path}"
+                                  out_path
                               ], check=True)
                           else:
-                              shutil.copyfile(icon_src, out_path)
-                  print("Updated mipmap from legacy icon:", icon_src)
+                              shutil.copyfile(icon_source, out_path)
+                  print("Generated missing mipmap from:", icon_source)
               else:
-                  print("Skipped mipmap overwrite to preserve existing launcher icon.")
-
-          for manifest_path in glob.glob("**/src/main/AndroidManifest.xml", recursive=True):
-              with open(manifest_path, "r", encoding="utf-8") as f:
-                  content = f.read()
-              if "<application" in content:
-                  if "android:icon=" not in content:
-                      content = re.sub(
-                          r'<application(\s|>)',
-                          r'<application android:icon="@mipmap/ic_launcher"\1',
-                          content,
-                          count=1,
-                      )
-                  if "android:roundIcon=" not in content:
-                      content = re.sub(
-                          r'<application(\s|>)',
-                          r'<application android:roundIcon="@mipmap/ic_launcher_round"\1',
-                          content,
-                          count=1,
-                      )
-                  with open(manifest_path, "w", encoding="utf-8") as f:
-                      f.write(content)
+                  print("Existing mipmap found; preserved.")
           EOF
 
       - name: Build Debug APK
@@ -168,18 +124,7 @@ jobs:
         run: |
           echo "sdk.dir=/usr/local/lib/android/sdk" > local.properties
           chmod +x gradlew
-          ./gradlew wrapper --gradle-version 8.5 --distribution-type bin --no-daemon
-          ./gradlew --version
           ./gradlew clean assembleDebug --no-daemon --no-configuration-cache --stacktrace
-
-      - name: Verify APK icon and manifest
-        run: |
-          echo "=== Find manifests ==="
-          find . -maxdepth 5 -name "AndroidManifest.xml"
-          echo "=== Icon attributes ==="
-          grep -rnE "android:(icon|roundIcon)=" . --include="AndroidManifest.xml" || true
-          echo "=== APK res entries ==="
-          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E "res/|AndroidManifest\.xml" | head -n 60 || true
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
