@@ -29,7 +29,6 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -59,7 +58,7 @@ public class MainActivity extends AppCompatActivity {
         "2p9sm8/WzWvXN6ZtW38M2L2F7P8P2Ah8qI109Vbe2LzK0ZzAnfL65vS8vG8Z8Iu9uD8v1v889YV+" +
         "bCPrR9v978/7mF890L6C5A9p3pU3Nu99vvXAdtqg99OWeWwD0oEewIeAfYFtwP/XRu4AegF9G9v9" +
         "HNgE/I62v7b6b9p6P7bO6u//SntuE/B77Z21X9vG38BmsvunAduAM+R9A9gP+AnwHWC+tp68N5X9" +
-        "R2k7T97f0fbGZvefTdtfWf//9T8HdgG78p67l/K20fZf13+WfG7K5zbK5220ZfRreZ8lWzZgW3b/" +
+        "R2k7T97f0fbGZvefTdtfWf//9T8HdgG78p67l/K20fZf13+WfG7K5zbK5220ZfRreZ8lWzZgW3b/"
         "uW3P9G68m+xZ8Z8F1Z+fAnfR9te3vM/v61p9z57LniOfI9+bXfW3O4XzB9qg77L79gWWA3+gLSP9" +
         "G/P/S6g97bYFpI8B/YEvZfddD5wInAr8QVsWUHfW77D7P87WOfb9f3X6S0N/AnYFvghcC+wPfEfb" +
         "G/F+zR8Ab9GWWXb/LcDhwI+By+U9V2gN2B/4EnALbVk/0K5PyPtbgK8Dv6Rto0VbX/W7gZ8Cv6Rt" +
@@ -148,7 +147,7 @@ public class MainActivity extends AppCompatActivity {
             }
 
             @Override
-            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 super.onPageStarted(view, url, favicon);
                 if (url != null && url.startsWith(APP_URL)) {
                     hasMainFrameError = false;
@@ -179,11 +178,8 @@ public class MainActivity extends AppCompatActivity {
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 super.onReceivedError(view, request, error);
                 if (request != null && request.isForMainFrame()) {
-                    String failingUrl = request.getUrl() != null ? request.getUrl().toString() : "";
-                    if (failingUrl.startsWith(APP_URL)) {
-                        hasMainFrameError = true;
-                        mainHandler.post(() -> showOfflineOverlay(view));
-                    }
+                    hasMainFrameError = true;
+                    mainHandler.post(() -> showOfflineOverlay(view));
                 }
             }
 
@@ -191,10 +187,8 @@ public class MainActivity extends AppCompatActivity {
             @SuppressWarnings("deprecation")
             public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
                 super.onReceivedError(view, errorCode, description, failingUrl);
-                if (failingUrl != null && failingUrl.startsWith(APP_URL)) {
-                    hasMainFrameError = true;
-                    mainHandler.post(() -> showOfflineOverlay(view));
-                }
+                hasMainFrameError = true;
+                mainHandler.post(() -> showOfflineOverlay(view));
             }
         });
 
@@ -235,45 +229,39 @@ public class MainActivity extends AppCompatActivity {
         overlay.setClickable(true);
         overlay.setFocusable(true);
 
-        LinearLayout mainContainer = new LinearLayout(this);
-        mainContainer.setOrientation(LinearLayout.VERTICAL);
-        mainContainer.setGravity(Gravity.CENTER_HORIZONTAL);
-        FrameLayout.LayoutParams containerParams = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-        );
-        int topMargin = (int) (48 * density);
-        containerParams.setMargins(0, topMargin, 0, 0);
-        mainContainer.setLayoutParams(containerParams);
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setGravity(Gravity.CENTER);
+        int pad = (int) (28 * density);
+        container.setPadding(pad, pad, pad, pad);
 
-        // 1. شعار الأكاديمية: أولوية لـ drawable/ic_capitano_logo، ثم Base64، ثم شارة احتياطية
-        Bitmap decodedByte = null;
+        Bitmap logoBitmap = null;
         int logoResId = getResources().getIdentifier("ic_capitano_logo", "drawable", getPackageName());
         if (logoResId != 0) {
-            decodedByte = BitmapFactory.decodeResource(getResources(), logoResId);
+            logoBitmap = BitmapFactory.decodeResource(getResources(), logoResId);
         }
-        if (decodedByte == null) {
+        if (logoBitmap == null) {
             try {
-                byte[] decodedString = Base64.decode(LOGO_BASE64, Base64.DEFAULT);
-                decodedByte = BitmapFactory.decodeByteArray(decodedString, 0, decodedString.length);
+                byte[] decoded = Base64.decode(LOGO_BASE64, Base64.DEFAULT);
+                logoBitmap = BitmapFactory.decodeByteArray(decoded, 0, decoded.length);
             } catch (Exception ignored) {
             }
         }
 
-        int logoSize = (int) (170 * density);
+        int logoSize = (int) (180 * density);
         LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(logoSize, logoSize);
-        logoParams.bottomMargin = (int) (12 * density);
+        logoParams.bottomMargin = (int) (18 * density);
 
-        if (decodedByte != null) {
+        if (logoBitmap != null) {
             ImageView logoView = new ImageView(this);
-            logoView.setImageBitmap(decodedByte);
+            logoView.setImageBitmap(logoBitmap);
             logoView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            mainContainer.addView(logoView, logoParams);
+            container.addView(logoView, logoParams);
         } else {
             TextView fallbackBadge = new TextView(this);
             fallbackBadge.setText("CAPITANO\nACADEMY");
-            fallbackBadge.setTextColor(Color.parseColor("#15472a"));
-            fallbackBadge.setTextSize(14f);
+            fallbackBadge.setTextColor(Color.parseColor("#0f2a1d"));
+            fallbackBadge.setTextSize(16f);
             fallbackBadge.setTypeface(null, Typeface.BOLD);
             fallbackBadge.setGravity(Gravity.CENTER);
             GradientDrawable badgeBg = new GradientDrawable();
@@ -281,104 +269,37 @@ public class MainActivity extends AppCompatActivity {
             badgeBg.setColor(Color.parseColor("#F5C518"));
             badgeBg.setStroke((int) (3f * density), Color.WHITE);
             fallbackBadge.setBackground(badgeBg);
-            mainContainer.addView(fallbackBadge, logoParams);
+            container.addView(fallbackBadge, logoParams);
         }
 
-        // 2. اسم الأكاديمية بالإنجليزية
-        TextView brandText = new TextView(this);
-        brandText.setText("Capitano Academy");
-        brandText.setTextColor(Color.WHITE);
-        brandText.setTextSize(26f);
-        brandText.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        brandText.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams brandParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        brandParams.bottomMargin = (int) (4 * density);
-        mainContainer.addView(brandText, brandParams);
-
-        // 3. عبارة "في انتظار الاتصال بالإنترنت..."
-        TextView waitingText = new TextView(this);
-        waitingText.setText("...في انتظار الاتصال بالإنترنت");
-        waitingText.setTextColor(Color.parseColor("#A5D6A7"));
-        waitingText.setTextSize(14f);
-        waitingText.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams waitingParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        waitingParams.bottomMargin = (int) (28 * density);
-        mainContainer.addView(waitingText, waitingParams);
-
-        // 4. بطاقة "تعذر الاتصال بالإنترنت" السفلية
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        int cardPad = (int) (20 * density);
-        card.setPadding(cardPad, cardPad, cardPad, cardPad);
-
-        GradientDrawable cardBg = new GradientDrawable();
-        cardBg.setColor(Color.parseColor("#FFFDF7"));
-        cardBg.setCornerRadius(18f * density);
-        cardBg.setStroke((int) (2f * density), Color.parseColor("#1B5E20"));
-        card.setBackground(cardBg);
-
-        TextView cardHeaderBrand = new TextView(this);
-        cardHeaderBrand.setText("Capitano Academy");
-        cardHeaderBrand.setTextColor(Color.parseColor("#2E7D32"));
-        cardHeaderBrand.setTextSize(13f);
-        cardHeaderBrand.setTypeface(null, Typeface.BOLD);
-        card.addView(cardHeaderBrand);
-
         TextView title = new TextView(this);
-        title.setText("تعذر الاتصال بالإنترنت");
-        title.setTextColor(Color.parseColor("#1B5E20"));
-        title.setTextSize(18f);
-        title.setTypeface(null, Typeface.BOLD);
-        title.setPadding(0, (int) (4 * density), 0, 0);
-        card.addView(title);
+        title.setText("Capitano Academy");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(34f);
+        title.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        title.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        titleParams.bottomMargin = (int) (14 * density);
+        container.addView(title, titleParams);
 
-        TextView msg = new TextView(this);
-        msg.setText("تعذر تسجيل الدخول حالياً بسبب انقطاع الإنترنت. بيانات الدخول المحفوظة لم تتغير — يرجى مراجعة الاتصال بالإنترنت ثم الضغط على إعادة المحاولة.");
-        msg.setTextColor(Color.parseColor("#333333"));
-        msg.setTextSize(14f);
-        msg.setPadding(0, (int) (10 * density), 0, (int) (16 * density));
-        card.addView(msg);
-
-        Button retryBtn = new Button(this);
-        retryBtn.setText("إعادة المحاولة");
-        retryBtn.setTextColor(Color.WHITE);
-        retryBtn.setTextSize(15f);
-        retryBtn.setTypeface(null, Typeface.BOLD);
-        GradientDrawable btnBg = new GradientDrawable();
-        btnBg.setColor(Color.parseColor("#1B5E20"));
-        btnBg.setCornerRadius(10f * density);
-        retryBtn.setBackground(btnBg);
-        retryBtn.setOnClickListener(v -> {
-            if (isNetworkAvailable()) {
-                hasMainFrameError = false;
-                if (webView != null) {
-                    webView.loadUrl(APP_URL);
-                }
-            } else {
-                Toast.makeText(this, "لا يوجد اتصال بالإنترنت بعد", Toast.LENGTH_SHORT).show();
-            }
-        });
-        card.addView(retryBtn, new LinearLayout.LayoutParams(
+        TextView message = new TextView(this);
+        message.setText("تعذر الدخول بسبب مشكلة عدم الاتصال بالإنترنت. راجع الاتصال بالإنترنت وسيتم الدخول تلقائياً.");
+        message.setTextColor(Color.parseColor("#E8F5E9"));
+        message.setTextSize(16f);
+        message.setGravity(Gravity.CENTER);
+        message.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        container.addView(message, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                (int) (46 * density)
+                ViewGroup.LayoutParams.WRAP_CONTENT
         ));
 
-        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
+        overlay.addView(container, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        int margin = (int) (20 * density);
-        cardParams.setMargins(margin, margin, margin, margin);
-        mainContainer.addView(card, cardParams);
-
-        overlay.addView(mainContainer);
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
         return overlay;
     }
 
