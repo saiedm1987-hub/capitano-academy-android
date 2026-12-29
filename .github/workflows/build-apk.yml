@@ -27,12 +27,18 @@ jobs:
           for f in *.png *.jpg *.jpeg *.webp; do
             if [ -f "$f" ]; then
               case "$f" in
-                *logo*|*capitano*|file_*) SRC_LOGO="$f"; break ;;
+                *logo*|*capitano*|file_*|image_*) SRC_LOGO="$f"; break ;;
               esac
             fi
           done
           if [ -z "$SRC_LOGO" ]; then
-            for candidate in "file_00000000cb4062106e3bd793d1d2eb85.png" "logo.png" "capitano-logo.png" "app/logo.png" "app/src/main/res/drawable/logo.png"; do
+            for candidate in \
+              "app/src/main/image_e302ed7a.jpg" \
+              "file_00000000cb4062106e3bd793d1d2eb85.png" \
+              "logo.png" \
+              "capitano-logo.png" \
+              "app/logo.png" \
+              "app/src/main/res/drawable/logo.png"; do
               if [ -f "$candidate" ]; then
                 SRC_LOGO="$candidate"
                 break
@@ -64,6 +70,17 @@ jobs:
 
           for res_dir in res_dirs:
               print("Updating res:", res_dir)
+
+              # نسخ الشعار إلى drawable/ic_capitano_logo.png لشاشته في وضع عدم الاتصال
+              drawable_dir = os.path.join(res_dir, "drawable")
+              os.makedirs(drawable_dir, exist_ok=True)
+              drawable_logo = os.path.join(drawable_dir, "ic_capitano_logo.png")
+              if shutil.which("convert"):
+                  subprocess.run(["convert", src, "-resize", "512x512", drawable_logo], check=True)
+              else:
+                  shutil.copyfile(src, drawable_logo)
+              print("Copied offline logo to:", drawable_logo)
+
               for folder, px in sizes.items():
                   out_dir = os.path.join(res_dir, folder)
                   os.makedirs(out_dir, exist_ok=True)
