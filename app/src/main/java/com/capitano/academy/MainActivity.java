@@ -50,7 +50,6 @@ public class MainActivity extends AppCompatActivity {
     private Runnable retryScanRunnable;
     private Runnable autoRetryRunnable;
 
-    // سلسلة Base64 لشعار الأكاديمية (تم إصلاح علامة + الزيادة)
     private static final String LOGO_BASE64 =
         "iVBORw0KGgoAAAANSUhEUgAAAKAAAACgCAYAAACLz2ctAAAABHNCSVQICAgIfAhkiAAAAAlwSFlz" +
         "AAALEgAACxIB0t1+/AAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAB3XSURB" +
@@ -247,12 +246,18 @@ public class MainActivity extends AppCompatActivity {
         containerParams.setMargins(0, topMargin, 0, 0);
         mainContainer.setLayoutParams(containerParams);
 
-        // 1. شعار الأكاديمية (مع حماية fallback لو لم يتم فك Base64 بالكامل)
+        // 1. شعار الأكاديمية: أولوية لـ drawable/ic_capitano_logo، ثم Base64، ثم شارة احتياطية
         Bitmap decodedByte = null;
-        try {
-            byte[] decodedString = Base64.decode(LOGO_BASE64, Base64.DEFAULT);
-            decodedByte = BitmapFactory.decodeByteArray(decodedString, 0, decodedString.length);
-        } catch (Exception ignored) {
+        int logoResId = getResources().getIdentifier("ic_capitano_logo", "drawable", getPackageName());
+        if (logoResId != 0) {
+            decodedByte = BitmapFactory.decodeResource(getResources(), logoResId);
+        }
+        if (decodedByte == null) {
+            try {
+                byte[] decodedString = Base64.decode(LOGO_BASE64, Base64.DEFAULT);
+                decodedByte = BitmapFactory.decodeByteArray(decodedString, 0, decodedString.length);
+            } catch (Exception ignored) {
+            }
         }
 
         int logoSize = (int) (170 * density);
