@@ -81,26 +81,22 @@ jobs:
           for res_dir in res_dirs:
               print("Updating res:", res_dir)
 
-              # 1. شعار الأوفلاين: إزالة الخلفية السوداء الخارجية ودمجها مع #0f2a1d
               drawable_dir = os.path.join(res_dir, "drawable")
               os.makedirs(drawable_dir, exist_ok=True)
               drawable_logo = os.path.join(drawable_dir, "ic_capitano_logo.png")
               tmp_transparent = "/tmp/capitano_offline_transparent.png"
 
               if shutil.which("convert"):
-                  # تفريغ الخلفية السوداء المحيطة باللوجو مع الحفاظ على الخطوط الداخلية
-                  subprocess.run([
+                  res = subprocess.run([
                       "convert", offline_src,
                       "-alpha", "set",
-                      "-fuzz", "14%",
+                      "-fuzz", "12%",
                       "-fill", "none",
                       "-draw", "color 0,0 floodfill",
-                      "-draw", "color 511,0 floodfill",
-                      "-draw", "color 0,511 floodfill",
-                      "-draw", "color 511,511 floodfill",
+                      "-strip",
                       tmp_transparent
                   ], check=False)
-                  src_for_extent = tmp_transparent if os.path.exists(tmp_transparent) else offline_src
+                  src_for_extent = tmp_transparent if (res.returncode == 0 and os.path.exists(tmp_transparent)) else offline_src
 
                   subprocess.run([
                       "convert", src_for_extent,
@@ -108,13 +104,13 @@ jobs:
                       "-background", "#0f2a1d",
                       "-gravity", "center",
                       "-extent", "512x512",
-                      drawable_logo
+                      "-strip",
+                      f"PNG32:{drawable_logo}"
                   ], check=True)
               else:
                   shutil.copyfile(offline_src, drawable_logo)
               print("Generated offline logo:", drawable_logo)
 
-              # 2. أيقونة التطبيق الخارجية: لا نُغيّرها بصورة image_e302ed7a.jpg أبداً
               if icon_src and os.path.exists(icon_src):
                   for folder, px in sizes.items():
                       out_dir = os.path.join(res_dir, folder)
@@ -131,7 +127,8 @@ jobs:
                                   "-background", "none",
                                   "-gravity", "center",
                                   "-extent", f"{px}x{px}",
-                                  out_path
+                                  "-strip",
+                                  f"PNG32:{out_path}"
                               ], check=True)
                           else:
                               shutil.copyfile(icon_src, out_path)
