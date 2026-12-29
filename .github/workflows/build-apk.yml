@@ -1,14 +1,14 @@
 name: Build Capitano Academy APK
 
 on:
-  push:
-    branches: [ main, master ]
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -16,103 +16,133 @@ jobs:
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
+          distribution: temurin
           java-version: '17'
-          distribution: 'temurin'
-          cache: gradle
 
-      - name: Setup Gradle 8.5
-        uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: '8.5'
-
-      - name: Prepare offline logo and ensure mipmap exists
-        shell: bash
+      - name: Generate app icons from logo
         run: |
-          set -e
-          mkdir -p app/src/main/res/drawable
-          mkdir -p app/src/main/res/mipmap-mdpi app/src/main/res/mipmap-hdpi app/src/main/res/mipmap-xhdpi app/src/main/res/mipmap-xxhdpi app/src/main/res/mipmap-xxxhdpi
-
-          LAUNCHER_SRC=""
-          for candidate in \
-            "app/src/main/file_00000000cb4082106e3bd793d1d2eb88.png" \
-            "file_00000000cb4082106e3bd793d1d2eb88.png"; do
-            if [ -f "$candidate" ]; then
-              LAUNCHER_SRC="$candidate"
-              break
+          echo "=== Root files ==="
+          ls -la
+          SRC_LOGO=""
+          for f in *.png *.jpg *.jpeg *.webp; do
+            if [ -f "$f" ]; then
+              case "$f" in
+                *logo*|*capitano*|file_*) SRC_LOGO="$f"; break ;;
+              esac
             fi
           done
-
-          OFFLINE_SRC=""
-          for candidate in \
-            "app/src/main/image_9e6da1e3.jpg" \
-            "image_9e6da1e3.jpg" \
-            "$LAUNCHER_SRC"; do
-            if [ -n "$candidate" ] && [ -f "$candidate" ]; then
-              OFFLINE_SRC="$candidate"
-              break
-            fi
-          done
-
-          python3 - "$LAUNCHER_SRC" "$OFFLINE_SRC" <<'PY'
-          import os, shutil, subprocess, sys
-
-          launcher_src = sys.argv[1] if len(sys.argv) > 1 else ""
-          offline_src  = sys.argv[2] if len(sys.argv) > 2 else ""
-
-          def remove_black_bg(src, dst):
-              os.makedirs(os.path.dirname(dst), exist_ok=True)
-              if shutil.which("convert"):
-                  subprocess.run([
-                      "convert", src,
-                      "-alpha", "set",
-                      "-fuzz", "12%",
-                      "-transparent", "black",
-                      dst
-                  ], check=True)
-                  return
-              try:
-                  from PIL import Image
-                  im = Image.open(src).convert("RGBA")
-                  px = im.load()
-                  w, h = im.size
-                  for y in range(h):
-                      for x in range(w):
-                          r, g, b, a = px[x, y]
-                          if r <= 22 and g <= 22 and b <= 22:
-                              px[x, y] = (r, g, b, 0)
-                  im.save(dst, "PNG")
-                  return
-              except Exception:
-                  pass
-              shutil.copyfile(src, dst)
-
-          if offline_src and os.path.isfile(offline_src):
-              os.makedirs("app/src/main/res/drawable", exist_ok=True)
-              shutil.copyfile(offline_src, "app/src/main/res/drawable/ic_capitano_logo.png")
-
-          if launcher_src and os.path.isfile(launcher_src):
-              tmp_clean = "/tmp/launcher_clean.png"
-              remove_black_bg(launcher_src, tmp_clean)
-              for d in ["mipmap-mdpi", "mipmap-hdpi", "mipmap-xhdpi", "mipmap-xxhdpi", "mipmap-xxxhdpi"]:
-                  for name in ["ic_launcher.png", "ic_launcher_round.png"]:
-                      dst = f"app/src/main/res/{d}/{name}"
-                      os.makedirs(os.path.dirname(dst), exist_ok=True)
-                      shutil.copyfile(tmp_clean, dst)
-          PY
-
-          if [ ! -f app/src/main/res/drawable/ic_capitano_logo.png ] || [ ! -f app/src/main/res/mipmap-mdpi/ic_launcher.png ]; then
-            python3 -c 'import os,struct,zlib; mk=lambda p,s,c:(os.makedirs(os.path.dirname(p),exist_ok=True),open(p,"wb").write(b"\x89PNG\r\n\x1a\n"+(lambda t,d:struct.pack("!I",len(d))+t+d+struct.pack("!I",zlib.crc32(t+d)&0xffffffff))(b"IHDR",struct.pack("!IIBBBBB",s,s,8,6,0,0,0))+(lambda t,d:struct.pack("!I",len(d))+t+d+struct.pack("!I",zlib.crc32(t+d)&0xffffffff))(b"IDAT",zlib.compress(b"".join(b"\x00"+bytes(c)*s for _ in range(s)),9))+(lambda t,d:struct.pack("!I",len(d))+t+d+struct.pack("!I",zlib.crc32(t+d)&0xffffffff))(b"IEND",b""))); p_draw="app/src/main/res/drawable/ic_capitano_logo.png"; (not os.path.exists(p_draw)) and mk(p_draw,256,(245,197,24,255)); [ (mk(f"app/src/main/res/{d}/ic_launcher.png",s,(15,42,29,255)),mk(f"app/src/main/res/{d}/ic_launcher_round.png",s,(15,42,29,255))) for d,s in [("mipmap-mdpi",48),("mipmap-hdpi",72),("mipmap-xhdpi",96),("mipmap-xxhdpi",144),("mipmap-xxxhdpi",192)] if not os.path.exists(f"app/src/main/res/{d}/ic_launcher.png") ]'
+          if [ -z "$SRC_LOGO" ]; then
+            for candidate in "file_00000000cb4062106e3bd793d1d2eb85.png" "logo.png" "capitano-logo.png" "app/logo.png" "app/src/main/res/drawable/logo.png"; do
+              if [ -f "$candidate" ]; then
+                SRC_LOGO="$candidate"
+                break
+              fi
+            done
           fi
+
+          if [ -z "$SRC_LOGO" ]; then
+            echo "ERROR: No logo image found in repo!"
+            exit 1
+          fi
+
+          echo "Using logo: $SRC_LOGO"
+          SRC_LOGO="$SRC_LOGO" python3 - << 'EOF'
+          import os, subprocess, shutil, glob, re
+
+          src = os.environ["SRC_LOGO"]
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+
+          res_dirs = glob.glob("**/src/main/res", recursive=True)
+          if not res_dirs:
+              res_dirs = ["app/src/main/res"]
+
+          for res_dir in res_dirs:
+              print("Updating res:", res_dir)
+              for folder, px in sizes.items():
+                  out_dir = os.path.join(res_dir, folder)
+                  os.makedirs(out_dir, exist_ok=True)
+                  for name in ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]:
+                      out_path = os.path.join(out_dir, name)
+                      xml_path = os.path.join(out_dir, name.replace(".png", ".xml"))
+                      if os.path.exists(xml_path):
+                          os.remove(xml_path)
+                      if shutil.which("convert"):
+                          subprocess.run(["convert", src, "-resize", f"{px}x{px}!", out_path], check=True)
+                      else:
+                          shutil.copyfile(src, out_path)
+
+              for anydpi in glob.glob(os.path.join(res_dir, "mipmap-anydpi*")):
+                  for xml_file in glob.glob(os.path.join(anydpi, "*.xml")):
+                      os.remove(xml_file)
+
+          for manifest_path in glob.glob("**/src/main/AndroidManifest.xml", recursive=True):
+              with open(manifest_path, "r", encoding="utf-8") as f:
+                  content = f.read()
+              if "<application" in content:
+                  if "android:icon=" not in content:
+                      content = re.sub(
+                          r'<application(\s|>)',
+                          r'<application android:icon="@mipmap/ic_launcher"\1',
+                          content,
+                          count=1,
+                      )
+                  else:
+                      content = re.sub(
+                          r'android:icon="[^"]*"',
+                          'android:icon="@mipmap/ic_launcher"',
+                          content,
+                          count=1,
+                      )
+                  if "android:roundIcon=" not in content:
+                      content = re.sub(
+                          r'<application(\s|>)',
+                          r'<application android:roundIcon="@mipmap/ic_launcher_round"\1',
+                          content,
+                          count=1,
+                      )
+                  else:
+                      content = re.sub(
+                          r'android:roundIcon="[^"]*"',
+                          'android:roundIcon="@mipmap/ic_launcher_round"',
+                          content,
+                          count=1,
+                      )
+                  with open(manifest_path, "w", encoding="utf-8") as f:
+                      f.write(content)
+                  print("Updated manifest:", manifest_path)
+          EOF
 
       - name: Build Debug APK
         env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
           ONESIGNAL_APP_ID: ${{ secrets.ONESIGNAL_APP_ID }}
+          GRADLE_OPTS: "-Xmx4g -XX:MaxMetaspaceSize=1g -Dorg.gradle.jvmargs=-Xmx4g"
+          _JAVA_OPTIONS: "-Xmx4g"
         run: |
-          echo "sdk.dir=$ANDROID_HOME" > local.properties
-          gradle assembleDebug --no-daemon --no-configuration-cache
+          echo "sdk.dir=/usr/local/lib/android/sdk" > local.properties
+          chmod +x gradlew
+          ./gradlew wrapper --gradle-version 8.5 --distribution-type bin --no-daemon
+          ./gradlew --version
+          ./gradlew clean assembleDebug --no-daemon --no-configuration-cache --stacktrace
+
+      - name: Verify APK icon and manifest
+        run: |
+          echo "=== Find manifests ==="
+          find . -maxdepth 5 -name "AndroidManifest.xml"
+          echo "=== Icon attributes ==="
+          grep -rnE "android:(icon|roundIcon)=" . --include="AndroidManifest.xml" || true
+          echo "=== APK res entries ==="
+          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E "res/|AndroidManifest\.xml" | head -n 50 || true
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: capitano-academy-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: capitano-academy-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
