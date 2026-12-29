@@ -19,49 +19,53 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Generate app icons from logo
+      - name: Generate offline logo and preserve launcher icon
         run: |
           echo "=== Root files ==="
           ls -la
-          SRC_LOGO=""
+
+          OFFLINE_LOGO=""
           if [ -f "app/src/main/image_e302ed7a.jpg" ]; then
-            SRC_LOGO="app/src/main/image_e302ed7a.jpg"
+            OFFLINE_LOGO="app/src/main/image_e302ed7a.jpg"
           fi
 
-          if [ -z "$SRC_LOGO" ]; then
+          if [ -z "$OFFLINE_LOGO" ]; then
             for f in *.png *.jpg *.jpeg *.webp; do
               if [ -f "$f" ]; then
                 case "$f" in
-                  *logo*|*capitano*|image_*) SRC_LOGO="$f"; break ;;
+                  *logo*|*capitano*|image_*) OFFLINE_LOGO="$f"; break ;;
                 esac
               fi
             done
           fi
 
-          if [ -z "$SRC_LOGO" ]; then
-            for candidate in \
-              "file_00000000cb4062106e3bd793d1d2eb85.png" \
-              "logo.png" \
-              "capitano-logo.png" \
-              "app/logo.png" \
-              "app/src/main/res/drawable/logo.png"; do
-              if [ -f "$candidate" ]; then
-                SRC_LOGO="$candidate"
-                break
-              fi
-            done
-          fi
-
-          if [ -z "$SRC_LOGO" ]; then
-            echo "ERROR: No logo image found in repo!"
+          if [ -z "$OFFLINE_LOGO" ]; then
+            echo "ERROR: No offline logo image found in repo!"
             exit 1
           fi
 
-          echo "Using logo: $SRC_LOGO"
-          SRC_LOGO="$SRC_LOGO" python3 - << 'EOF'
+          ICON_LOGO=""
+          for candidate in \
+            "file_00000000cb4062106e3bd793d1d2eb85.png" \
+            "logo.png" \
+            "capitano-logo.png" \
+            "app/logo.png" \
+            "app/src/main/res/drawable/logo.png"; do
+            if [ -f "$candidate" ]; then
+              ICON_LOGO="$candidate"
+              break
+            fi
+          done
+
+          echo "Offline logo: $OFFLINE_LOGO"
+          echo "Launcher icon source: ${ICON_LOGO:-PRESERVE_EXISTING}"
+
+          OFFLINE_LOGO="$OFFLINE_LOGO" ICON_LOGO="$ICON_LOGO" python3 - << 'EOF'
           import os, subprocess, shutil, glob, re
 
-          src = os.environ["SRC_LOGO"]
+          offline_src = os.environ["OFFLINE_LOGO"]
+          icon_src = os.environ.get("ICON_LOGO", "").strip()
+
           sizes = {
               "mipmap-mdpi": 48,
               "mipmap-hdpi": 72,
@@ -77,45 +81,63 @@ jobs:
           for res_dir in res_dirs:
               print("Updating res:", res_dir)
 
+              # 1. شعار الأوفلاين: إزالة الخلفية السوداء الخارجية ودمجها مع #0f2a1d
               drawable_dir = os.path.join(res_dir, "drawable")
               os.makedirs(drawable_dir, exist_ok=True)
               drawable_logo = os.path.join(drawable_dir, "ic_capitano_logo.png")
+              tmp_transparent = "/tmp/capitano_offline_transparent.png"
+
               if shutil.which("convert"):
+                  # تفريغ الخلفية السوداء المحيطة باللوجو مع الحفاظ على الخطوط الداخلية
                   subprocess.run([
-                      "convert", src,
+                      "convert", offline_src,
+                      "-alpha", "set",
+                      "-fuzz", "14%",
+                      "-fill", "none",
+                      "-draw", "color 0,0 floodfill",
+                      "-draw", "color 511,0 floodfill",
+                      "-draw", "color 0,511 floodfill",
+                      "-draw", "color 511,511 floodfill",
+                      tmp_transparent
+                  ], check=False)
+                  src_for_extent = tmp_transparent if os.path.exists(tmp_transparent) else offline_src
+
+                  subprocess.run([
+                      "convert", src_for_extent,
                       "-resize", "512x512",
-                      "-background", "none",
+                      "-background", "#0f2a1d",
                       "-gravity", "center",
                       "-extent", "512x512",
                       drawable_logo
                   ], check=True)
               else:
-                  shutil.copyfile(src, drawable_logo)
-              print("Copied full offline logo to:", drawable_logo)
+                  shutil.copyfile(offline_src, drawable_logo)
+              print("Generated offline logo:", drawable_logo)
 
-              for folder, px in sizes.items():
-                  out_dir = os.path.join(res_dir, folder)
-                  os.makedirs(out_dir, exist_ok=True)
-                  for name in ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]:
-                      out_path = os.path.join(out_dir, name)
-                      xml_path = os.path.join(out_dir, name.replace(".png", ".xml"))
-                      if os.path.exists(xml_path):
-                          os.remove(xml_path)
-                      if shutil.which("convert"):
-                          subprocess.run([
-                              "convert", src,
-                              "-resize", f"{px}x{px}",
-                              "-background", "none",
-                              "-gravity", "center",
-                              "-extent", f"{px}x{px}",
-                              out_path
-                          ], check=True)
-                      else:
-                          shutil.copyfile(src, out_path)
-
-              for anydpi in glob.glob(os.path.join(res_dir, "mipmap-anydpi*")):
-                  for xml_file in glob.glob(os.path.join(anydpi, "*.xml")):
-                      os.remove(xml_file)
+              # 2. أيقونة التطبيق الخارجية: لا نُغيّرها بصورة image_e302ed7a.jpg أبداً
+              if icon_src and os.path.exists(icon_src):
+                  for folder, px in sizes.items():
+                      out_dir = os.path.join(res_dir, folder)
+                      os.makedirs(out_dir, exist_ok=True)
+                      for name in ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]:
+                          out_path = os.path.join(out_dir, name)
+                          xml_path = os.path.join(out_dir, name.replace(".png", ".xml"))
+                          if os.path.exists(xml_path):
+                              os.remove(xml_path)
+                          if shutil.which("convert"):
+                              subprocess.run([
+                                  "convert", icon_src,
+                                  "-resize", f"{px}x{px}",
+                                  "-background", "none",
+                                  "-gravity", "center",
+                                  "-extent", f"{px}x{px}",
+                                  out_path
+                              ], check=True)
+                          else:
+                              shutil.copyfile(icon_src, out_path)
+                  print("Updated mipmap from legacy icon:", icon_src)
+              else:
+                  print("Skipped mipmap overwrite to preserve existing launcher icon.")
 
           for manifest_path in glob.glob("**/src/main/AndroidManifest.xml", recursive=True):
               with open(manifest_path, "r", encoding="utf-8") as f:
@@ -128,13 +150,6 @@ jobs:
                           content,
                           count=1,
                       )
-                  else:
-                      content = re.sub(
-                          r'android:icon="[^"]*"',
-                          'android:icon="@mipmap/ic_launcher"',
-                          content,
-                          count=1,
-                      )
                   if "android:roundIcon=" not in content:
                       content = re.sub(
                           r'<application(\s|>)',
@@ -142,16 +157,8 @@ jobs:
                           content,
                           count=1,
                       )
-                  else:
-                      content = re.sub(
-                          r'android:roundIcon="[^"]*"',
-                          'android:roundIcon="@mipmap/ic_launcher_round"',
-                          content,
-                          count=1,
-                      )
                   with open(manifest_path, "w", encoding="utf-8") as f:
                       f.write(content)
-                  print("Updated manifest:", manifest_path)
           EOF
 
       - name: Build Debug APK
@@ -175,7 +182,7 @@ jobs:
           echo "=== Icon attributes ==="
           grep -rnE "android:(icon|roundIcon)=" . --include="AndroidManifest.xml" || true
           echo "=== APK res entries ==="
-          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E "res/|AndroidManifest\.xml" | head -n 50 || true
+          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E "res/|AndroidManifest\.xml" | head -n 60 || true
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
