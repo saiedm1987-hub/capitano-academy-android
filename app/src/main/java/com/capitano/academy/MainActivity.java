@@ -18,7 +18,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -48,36 +47,6 @@ public class MainActivity extends AppCompatActivity {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private Runnable retryScanRunnable;
     private Runnable autoRetryRunnable;
-
-    private static final String LOGO_BASE64 =
-        "iVBORw0KGgoAAAANSUhEUgAAAKAAAACgCAYAAACLz2ctAAAABHNCSVQICAgIfAhkiAAAAAlwSFlz" +
-        "AAALEgAACxIB0t1+/AAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAB3XSURB" +
-        "VHic7Z15fBvVtf9/ZpY0u9iyLMuyvMS7bIeQOAnZCBgKBCgUer/2toX3pS20lFJKW9q3Xyv0vR9a" +
-        "aN9CKW2BtqWFLS0UEpYASQgECBCO48S7LMuSZa/Wkiat9P6RHEvWki3ZliWb8369eOQ8c86Zs2fm" +
-        "zDnnnHMuoVEZNoK2AJuBscBlYBrQDxgP9AP9gUHA967NNoBtwFbgNuAs4D/Ac8A/tW06p60f2XbS" +
-        "2p9sm8/WzWvXN6ZtW38M2L2F7P8P2Ah8qI109Vbe2LzK0ZzAnfL65vS8vG8Z8Iu9uD8v1v889YV+" +
-        "bCPrR9v978/7mF890L6C5A9p3pU3Nu99vvXAdtqg99OWeWwD0oEewIeAfYFtwP/XRu4AegF9G9v9" +
-        "HNgE/I62v7b6b9p6P7bO6u//SntuE/B77Z21X9vG38BmsvunAduAM+R9A9gP+AnwHWC+tp68N5X9" +
-        "R2k7T97f0fbGZvefTdtfWf//9T8HdgG78p67l/K20fZf13+WfG7K5zbK5220ZfRreZ8lWzZgW3b/"
-        "uW3P9G68m+xZ8Z8F1Z+fAnfR9te3vM/v61p9z57LniOfI9+bXfW3O4XzB9qg77L79gWWA3+gLSP9" +
-        "G/P/S6g97bYFpI8B/YEvZfddD5wInAr8QVsWUHfW77D7P87WOfb9f3X6S0N/AnYFvghcC+wPfEfb" +
-        "G/F+zR8Ab9GWWXb/LcDhwI+By+U9V2gN2B/4EnALbVk/0K5PyPtbgK8Dv6Rto0VbX/W7gZ8Cv6Rt" +
-        "iSgW7Cffu/N+nnyufvJgNfA9YI7V/yvAtba8P6A/8D36p9V+8mD6fFvIvx3YSn7Z5bXn/gX4OW0Z" +
-        "vN8fOOnKx50/V3X+ZfN75N+vD7VntgX4XvY89Ibe92/83XpW/A39I/pA/6z0R7a/m+SzoB/wn06/" +
-        "W6p/L/l3Uf2Z7Bnpz7bnwH8WdH/859P7WfGfhWpOf/m3bAnvA7+g/Z0Un4Xqf6/0T8T86v/7gM3A" +
-        "b2hffgL4Y7v6uS8g8F/bZ8XfMhP8Kq6WfI2gGjMFrgSgBvR7wXgVb0BfAnSArwC4G2ggXyv4AnAm" +
-        "0Ag8AFwCNAKrgf/bK9b3gOtoW3f2C/gLcL29v770XU379f83wOfk65v0v4v8fVvYbygby99/gXzd" +
-        "6b9Rvv9P8vX18vXPyvdXy/uK/D3gBfI+B/yL/AAs/3/D3v+/5Gsm/7vI18by/UnyNUK+7gXytYl8" +
-        "fSbfW8jXHPI9v7m8r6Uff9pG8rWIvLeQfA8h/+fP2b+P/b6P/ZfVb8N+b4U8b+XfXv628L8vX1P7" +
-        "z/p2bT/760H/N/R16v+Kvk/ov1/W6f+K/X1/6O+u/V9Wz+rfU57216F/E/1fyN/lXy95PzrfX9fR" +
-        "/YfI197yt5e8H5rvv+U5N9r7v2F/r7XnrX7a6meN/f6T7LmvP/sD7bmsD9t/B9r1Z3/R3v8gWz7X" +
-        "/rPttmD/reC6vT3bLvtvs70f2/7N8v2S7b8gP8n9X8jX7P6/y092v8pPfn/K7nd7v4O9f6u934z3" +
-        "Z897Fv9Z8M8Wqj8f2v39bX/e/r0t34f9G7H7n8pPPp3KTrL7/yrvR9i9Z8j7fvbffV7aI+yvI/2d" +
-        "pWc8bXmPZ/t7Sfs7S7/n6f600/3eU0/7u1I949U/XvX96p6K39f++1p97/P4fevPvM/r686+C888" +
-        "b36v/H55GvX9Xb9v3WfP9S+Zf/v38vfmfcT76Cve17/qffQr3jfyPfV/lff6vP6W+S9fS/uS6X0k" +
-        "9V3rN8N3Z37f37YHeo+fNf/e61v0b0U/37b7T7In27PlS9ufC/66D38u+G91T8V/X/T/Zt3T1S/U" +
-        "L7z97f9C/9Y91S/Uz6uPUP/U9X+D/q16VPy3/G92T+Uv7q6+X8fva9v79b69b/P4ff/E7vun9T//" +
-        "7YmE67C9VAAAAABJRU5ErkJggg==";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -239,13 +208,6 @@ public class MainActivity extends AppCompatActivity {
         int logoResId = getResources().getIdentifier("ic_capitano_logo", "drawable", getPackageName());
         if (logoResId != 0) {
             logoBitmap = BitmapFactory.decodeResource(getResources(), logoResId);
-        }
-        if (logoBitmap == null) {
-            try {
-                byte[] decoded = Base64.decode(LOGO_BASE64, Base64.DEFAULT);
-                logoBitmap = BitmapFactory.decodeByteArray(decoded, 0, decoded.length);
-            } catch (Exception ignored) {
-            }
         }
 
         int logoSize = (int) (180 * density);
