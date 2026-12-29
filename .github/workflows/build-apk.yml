@@ -71,15 +71,21 @@ jobs:
           for res_dir in res_dirs:
               print("Updating res:", res_dir)
 
-              # نسخ الشعار إلى drawable/ic_capitano_logo.png لشاشته في وضع عدم الاتصال
               drawable_dir = os.path.join(res_dir, "drawable")
               os.makedirs(drawable_dir, exist_ok=True)
               drawable_logo = os.path.join(drawable_dir, "ic_capitano_logo.png")
               if shutil.which("convert"):
-                  subprocess.run(["convert", src, "-resize", "512x512", drawable_logo], check=True)
+                  subprocess.run([
+                      "convert", src,
+                      "-resize", "512x512",
+                      "-background", "none",
+                      "-gravity", "center",
+                      "-extent", "512x512",
+                      drawable_logo
+                  ], check=True)
               else:
                   shutil.copyfile(src, drawable_logo)
-              print("Copied offline logo to:", drawable_logo)
+              print("Copied full offline logo to:", drawable_logo)
 
               for folder, px in sizes.items():
                   out_dir = os.path.join(res_dir, folder)
@@ -90,7 +96,14 @@ jobs:
                       if os.path.exists(xml_path):
                           os.remove(xml_path)
                       if shutil.which("convert"):
-                          subprocess.run(["convert", src, "-resize", f"{px}x{px}!", out_path], check=True)
+                          subprocess.run([
+                              "convert", src,
+                              "-resize", f"{px}x{px}",
+                              "-background", "none",
+                              "-gravity", "center",
+                              "-extent", f"{px}x{px}",
+                              out_path
+                          ], check=True)
                       else:
                           shutil.copyfile(src, out_path)
 
