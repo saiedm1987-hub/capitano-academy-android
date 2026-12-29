@@ -52,22 +52,7 @@ jobs:
               cp "$LOGO_SRC" "app/src/main/res/$d/ic_launcher_round.png"
             done
           else
-            python3 - <<'PY'
-            import struct, zlib, os
-            def make_png(path, size=192, rgba=(15, 42, 29, 255)):
-                raw = b"".join(b"\x00" + bytes(rgba) * size for _ in range(size))
-                def chunk(tag, data):
-                    return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xffffffff)
-                ihdr = struct.pack("!IIBBBBB", size, size, 8, 6, 0, 0, 0)
-                png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b"")
-                os.makedirs(os.path.dirname(path), exist_ok=True)
-                with open(path, "wb") as f:
-                    f.write(png)
-            make_png("app/src/main/res/drawable/ic_capitano_logo.png", 256, (245, 197, 24, 255))
-            for d, s in [("mipmap-mdpi",48),("mipmap-hdpi",72),("mipmap-xhdpi",96),("mipmap-xxhdpi",144),("mipmap-xxxhdpi",192)]:
-                make_png(f"app/src/main/res/{d}/ic_launcher.png", s)
-                make_png(f"app/src/main/res/{d}/ic_launcher_round.png", s)
-            PY
+            python3 -c 'import os,struct,zlib; mk=lambda p,s,c:(os.makedirs(os.path.dirname(p),exist_ok=True),open(p,"wb").write(b"\x89PNG\r\n\x1a\n"+(lambda t,d:struct.pack("!I",len(d))+t+d+struct.pack("!I",zlib.crc32(t+d)&0xffffffff))(b"IHDR",struct.pack("!IIBBBBB",s,s,8,6,0,0,0))+(lambda t,d:struct.pack("!I",len(d))+t+d+struct.pack("!I",zlib.crc32(t+d)&0xffffffff))(b"IDAT",zlib.compress(b"".join(b"\x00"+bytes(c)*s for _ in range(s)),9))+(lambda t,d:struct.pack("!I",len(d))+t+d+struct.pack("!I",zlib.crc32(t+d)&0xffffffff))(b"IEND",b""))); mk("app/src/main/res/drawable/ic_capitano_logo.png",256,(245,197,24,255)); [ (mk(f"app/src/main/res/{d}/ic_launcher.png",s,(15,42,29,255)),mk(f"app/src/main/res/{d}/ic_launcher_round.png",s,(15,42,29,255))) for d,s in [("mipmap-mdpi",48),("mipmap-hdpi",72),("mipmap-xhdpi",96),("mipmap-xxhdpi",144),("mipmap-xxxhdpi",192)] ]'
           fi
 
       - name: Build Debug APK
