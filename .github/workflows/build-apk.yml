@@ -84,7 +84,6 @@ jobs:
                   shutil.copyfile(offline_src, out_logo)
               print("Wrote offline logo:", out_logo)
 
-              # التحقق هل ic_launcher.png موجود بالفعل في mipmap
               has_existing_mipmap = any(
                   os.path.exists(os.path.join(res_dir, folder, "ic_launcher.png"))
                   for folder in mipmap_sizes
@@ -124,7 +123,8 @@ jobs:
         run: |
           echo "sdk.dir=/usr/local/lib/android/sdk" > local.properties
           chmod +x gradlew
-          ./gradlew clean assembleDebug --no-daemon --no-configuration-cache --stacktrace
+          rm -rf app/build .gradle/configuration-cache
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
