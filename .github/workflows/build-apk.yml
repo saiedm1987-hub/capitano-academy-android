@@ -25,6 +25,13 @@ jobs:
         with:
           gradle-version: '8.5'
 
+      - name: Prepare offline logo and ensure mipmap exists
+        shell: bash
+        run: |
+          set -e
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/mipmap-mdpi app/src/main/res/mipmap-hdpi app/src/main/res/mipmap-xhdpi app/src/main/res/mipmap-xxhdpi app/src/main/res/mipmap-xxxhdpi
+
       - name: Build Debug APK
         env:
           ONESIGNAL_APP_ID: ${{ secrets.ONESIGNAL_APP_ID }}
