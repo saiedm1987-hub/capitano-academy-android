@@ -118,6 +118,19 @@ jobs:
                   print("Updated manifest:", manifest_path)
           EOF
 
+      - name: Set offline screen logo only
+        run: |
+          set -e
+          OFFLINE_SRC=$(ls app/src/main/Meta_AI_capitano_logo_pro_* 2>/dev/null | head -n 1 || true)
+          if [ -z "$OFFLINE_SRC" ]; then
+            echo "ERROR: Meta_AI_capitano_logo_pro_* not found in app/src/main/"
+            exit 1
+          fi
+          echo "Using offline logo: $OFFLINE_SRC"
+          mkdir -p app/src/main/res/drawable
+          cp "$OFFLINE_SRC" app/src/main/res/drawable/ic_capitano_logo.png
+          echo "Updated app/src/main/res/drawable/ic_capitano_logo.png only"
+
       - name: Build Debug APK
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
