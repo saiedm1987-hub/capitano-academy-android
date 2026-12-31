@@ -1,4 +1,4 @@
-name: Build Capitano Academy APK
+Name: Build Capitano Academy APK
 
 on:
   workflow_dispatch:
@@ -130,6 +130,14 @@ jobs:
           mkdir -p app/src/main/res/drawable
           cp "$OFFLINE_SRC" app/src/main/res/drawable/ic_capitano_logo.png
           echo "Updated app/src/main/res/drawable/ic_capitano_logo.png only"
+
+          CONTACT_SRC="file_00000000cb4082108e3bd793d1d2eb88.png"
+          if [ ! -f "$CONTACT_SRC" ]; then
+            echo "ERROR: $CONTACT_SRC not found in repo root!"
+            exit 1
+          fi
+          cp "$CONTACT_SRC" app/src/main/res/drawable/ic_capitano_contact_logo.png
+          echo "Updated app/src/main/res/drawable/ic_capitano_contact_logo.png"
 
       - name: Build Debug APK
         env:
