@@ -1,6 +1,7 @@
 package com.capitano.academy;
 
 import android.annotation.SuppressLint;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
@@ -8,6 +9,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -21,6 +23,7 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -29,9 +32,11 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
@@ -79,6 +84,15 @@ public class MainActivity extends AppCompatActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
+
+        View contactButton = createContactAdminButton();
+        FrameLayout.LayoutParams btnParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        btnParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        btnParams.bottomMargin = (int) (18 * getResources().getDisplayMetrics().density);
+        root.addView(contactButton, btnParams);
 
         setContentView(root);
 
@@ -214,6 +228,134 @@ public class MainActivity extends AppCompatActivity {
             hasMainFrameError = true;
             showOfflineOverlay(webView);
         }
+    }
+
+    private View createContactAdminButton() {
+        float density = getResources().getDisplayMetrics().density;
+        Button btn = new Button(this);
+        btn.setText("تواصل مع الإدارة");
+        btn.setTextColor(Color.parseColor("#0f2a1d"));
+        btn.setTextSize(14f);
+        btn.setTypeface(null, Typeface.BOLD);
+        btn.setAllCaps(false);
+        int hPad = (int) (18 * density);
+        int vPad = (int) (10 * density);
+        btn.setPadding(hPad, vPad, hPad, vPad);
+        btn.setElevation(12f);
+
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(24 * density);
+        bg.setColor(Color.parseColor("#F5C518"));
+        btn.setBackground(bg);
+
+        btn.setOnClickListener(v -> showContactAdminDialog());
+        return btn;
+    }
+
+    private void showContactAdminDialog() {
+        if (isFinishing() || isDestroyed()) return;
+        float density = getResources().getDisplayMetrics().density;
+
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        int pad = (int) (20 * density);
+        box.setPadding(pad, pad, pad, pad);
+
+        GradientDrawable boxBg = new GradientDrawable();
+        boxBg.setCornerRadius(18 * density);
+        boxBg.setColor(Color.parseColor("#0f2a1d"));
+        boxBg.setStroke((int) (1.5f * density), Color.parseColor("#F5C518"));
+        box.setBackground(boxBg);
+
+        int logoResId = getResources().getIdentifier("ic_capitano_contact_logo", "drawable", getPackageName());
+        if (logoResId == 0) {
+            logoResId = getResources().getIdentifier("ic_capitano_logo", "drawable", getPackageName());
+        }
+        Bitmap logoBitmap = (logoResId != 0) ? BitmapFactory.decodeResource(getResources(), logoResId) : null;
+
+        int logoSize = (int) (120 * density);
+        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(logoSize, logoSize);
+        logoParams.bottomMargin = (int) (12 * density);
+
+        if (logoBitmap != null) {
+            ImageView logoView = new ImageView(this);
+            logoView.setImageBitmap(logoBitmap);
+            logoView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            box.addView(logoView, logoParams);
+        }
+
+        TextView nameTv = new TextView(this);
+        nameTv.setText("كابتن محمد سعيد");
+        nameTv.setTextColor(Color.WHITE);
+        nameTv.setTextSize(20f);
+        nameTv.setTypeface(null, Typeface.BOLD);
+        nameTv.setGravity(Gravity.CENTER);
+        box.addView(nameTv);
+
+        TextView roleTv = new TextView(this);
+        roleTv.setText("إدارة الأكاديمية • 01008710617");
+        roleTv.setTextColor(Color.parseColor("#F5C518"));
+        roleTv.setTextSize(14f);
+        roleTv.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams roleParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        roleParams.topMargin = (int) (4 * density);
+        roleParams.bottomMargin = (int) (16 * density);
+        box.addView(roleTv, roleParams);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setView(scroll)
+                .setCancelable(true)
+                .create();
+
+        Button waBtn = new Button(this);
+        waBtn.setText("تواصل عبر واتساب");
+        waBtn.setTextColor(Color.WHITE);
+        waBtn.setBackgroundColor(Color.parseColor("#1E8E3E"));
+        waBtn.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/201008710617")));
+            } catch (ActivityNotFoundException e) {
+                Toast.makeText(this, "واتساب غير مثبت على الجهاز", Toast.LENGTH_SHORT).show();
+            }
+        });
+        LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        actionParams.bottomMargin = (int) (8 * density);
+        box.addView(waBtn, actionParams);
+
+        Button callBtn = new Button(this);
+        callBtn.setText("اتصال هاتفي");
+        callBtn.setTextColor(Color.parseColor("#0f2a1d"));
+        callBtn.setBackgroundColor(Color.parseColor("#F5C518"));
+        callBtn.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:01008710617")));
+            } catch (ActivityNotFoundException e) {
+                Toast.makeText(this, "تعذر فتح تطبيق الاتصال", Toast.LENGTH_SHORT).show();
+            }
+        });
+        box.addView(callBtn, actionParams);
+
+        Button closeBtn = new Button(this);
+        closeBtn.setText("إغلاق");
+        closeBtn.setTextColor(Color.WHITE);
+        closeBtn.setBackgroundColor(Color.parseColor("#2A4D3B"));
+        closeBtn.setOnClickListener(v -> dialog.dismiss());
+        box.addView(closeBtn, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        scroll.addView(box);
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        }
+        dialog.show();
     }
 
     @Override
