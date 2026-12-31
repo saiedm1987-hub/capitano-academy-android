@@ -1,4 +1,4 @@
-Name: Build Capitano Academy APK
+name: Build Capitano Academy APK
 
 on:
   workflow_dispatch:
